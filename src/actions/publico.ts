@@ -4,6 +4,41 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { rpcPorToken } from "@/lib/publico-server";
 import type { Estado } from "./auth";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { hashToken } from "@/lib/token";
+import { enviarEmail } from "@/lib/email";
+import { env } from "@/lib/env";
+
+/**
+ * Avisa por e-mail quem cuida da vaga quando o candidato responde.
+ * Só na primeira resposta não lida da conversa, para não lotar a caixa de ninguém.
+ */
+async function avisarEquipe(token: string, texto: string) {
+  const adm = supabaseAdmin();
+  const { data: acesso } = await adm.from("acessos_externos").select("candidatura_id, empresa_id").eq("token_hash", await hashToken(token)).eq("tipo", "candidato").maybeSingle();
+  if (!acesso?.candidatura_id) return;
+  const { count } = await adm.from("mensagens").select("*", { count: "exact", head: true }).eq("candidatura_id", acesso.candidatura_id).eq("direcao", "entrada").is("lida_em", null);
+  if ((count ?? 0) !== 1) return;
+  const { data: ct } = await adm.from("candidaturas").select("id, candidatos(nome), vagas(titulo, responsavel_id)").eq("id", acesso.candidatura_id).single();
+  if (!ct) return;
+  const vaga = ct.vagas as unknown as { titulo: string; responsavel_id: string | null };
+  const nome = (ct.candidatos as unknown as { nome: string }).nome;
+  let ids = vaga.responsavel_id ? [vaga.responsavel_id] : [];
+  if (!ids.length) {
+    const { data: admins } = await adm.from("membros").select("usuario_id").eq("empresa_id", acesso.empresa_id).eq("papel", "admin");
+    ids = (admins ?? []).map((a) => a.usuario_id);
+  }
+  const { data: perfis } = ids.length ? await adm.from("perfis").select("email").in("id", ids) : { data: [] };
+  const para = (perfis ?? []).map((p) => p.email).filter(Boolean) as string[];
+  const previa = texto.length > 300 ? texto.slice(0, 300) + "…" : texto;
+  await enviarEmail({
+    para,
+    assunto: `${nome.split(" ")[0]} respondeu sobre ${vaga.titulo}`,
+    titulo: `${nome} respondeu na conversa`,
+    texto: `Vaga: ${vaga.titulo}\n\n“${previa}”`,
+    botao: { rotulo: "Abrir conversa", url: `${env.siteUrl()}/candidaturas/${ct.id}#conversa` },
+  });
+}
 
 /** Ações do portal do cliente: só funcionam com um link válido; o banco confere tudo. */
 export async function registrarParecerCliente(_: Estado, form: FormData): Promise<Estado> {
@@ -42,5 +77,6 @@ export async function responderCandidato(_: Estado, form: FormData): Promise<Est
       : /encerrada/.test(error.message) ? "Esta conversa foi encerrada." : "Não foi possível enviar. O link pode ter expirado." };
   }
   revalidatePath(`/acompanhar/${d.data.token}`);
+  try { await avisarEquipe(d.data.token, d.data.texto); } catch (e) { console.error("Aviso de resposta falhou", e); }
   return { ok: "Mensagem enviada. A equipe vai ver por aqui." };
 }
