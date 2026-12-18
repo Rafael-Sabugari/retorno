@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
+// cacheComponents fica desligado: quase todas as telas dependem do usuário logado
+// e o vinext (Cloudflare) ainda não implementa esse recurso por completo.
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {

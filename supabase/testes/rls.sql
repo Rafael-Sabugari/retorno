@@ -1,8 +1,5 @@
 -- Testes de isolamento por empresa e papéis
 \set ON_ERROR_STOP on
-grant usage on schema public to anon, authenticated;
-grant all on all tables in schema public to authenticated;
-grant all on all sequences in schema public to authenticated;
 
 insert into auth.users (id, email, raw_user_meta_data) values
  ('00000000-0000-0000-0000-00000000000a','ana@a.com','{"nome":"Ana"}'),

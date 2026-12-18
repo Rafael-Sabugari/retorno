@@ -1,0 +1,56 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { Marca } from "./Marca";
+
+type Item = { href: string; rotulo: string; icone: ReactNode };
+
+const I = {
+  inicio: <path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+  config: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></>,
+};
+const Svg = ({ children }: { children: ReactNode }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+);
+
+const PRINCIPAL: Item[] = [{ href: "/inicio", rotulo: "Início", icone: <Svg>{I.inicio}</Svg> }];
+const RODAPE: Item[] = [{ href: "/configuracoes", rotulo: "Configurações", icone: <Svg>{I.config}</Svg> }];
+
+export function Lateral({ plano }: { plano: string }) {
+  const caminho = usePathname();
+  // O menu (celular) fica aberto só na página em que foi aberto: navegar fecha sozinho.
+  const [abertoEm, setAbertoEm] = useState<string | null>(null);
+  const aberta = abertoEm === caminho;
+  const setAberta = (v: boolean) => setAbertoEm(v ? caminho : null);
+
+  const link = (i: Item) => {
+    const ativo = caminho === i.href || caminho.startsWith(i.href + "/");
+    return (
+      <Link key={i.href} href={i.href} aria-current={ativo ? "page" : undefined}
+        className={`flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium transition-colors ${ativo ? "bg-lateral-ativo text-white" : "text-[#c3cbe0] hover:bg-white/5 hover:text-white"}`}>
+        {i.icone}{i.rotulo}
+      </Link>
+    );
+  };
+
+  return (
+    <>
+      <button onClick={() => setAberta(true)} aria-label="Abrir menu" className="fixed left-3 top-3 z-30 grid h-10 w-10 place-items-center rounded-lg border border-linha bg-cartao lg:hidden">
+        <Svg><path d="M4 7h16M4 12h16M4 17h16" /></Svg>
+      </button>
+      {aberta && <div className="fixed inset-0 z-30 bg-lateral/50 lg:hidden" onClick={() => setAberta(false)} />}
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-[240px] flex-col bg-lateral px-3 py-5 transition-transform lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${aberta ? "translate-x-0" : "-translate-x-full"}`}>
+        <div className="mb-7 px-3"><Marca compacta /></div>
+        <nav aria-label="Principal" className="grid gap-1">{PRINCIPAL.map(link)}</nav>
+        <div className="mt-auto grid gap-3">
+          <nav aria-label="Conta" className="grid gap-1">{RODAPE.map(link)}</nav>
+          <div className="rounded-lg bg-white/5 px-3 py-3 text-[12.5px] text-[#c3cbe0]">
+            <div className="font-semibold text-white">Plano {plano === "gratuito" ? "Gratuito" : plano}</div>
+            <div className="mt-0.5">Em fase de testes</div>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}
