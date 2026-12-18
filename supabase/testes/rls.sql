@@ -175,6 +175,41 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'OK outra empresa não importa na vaga'; end $$;
 reset role;
 
+-- Entrega 4: compromissos de resposta
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into compromissos_resposta (empresa_id, candidatura_id, prometido_para) values (:'empresa_a', :'ctura', now() + interval '3 days') returning id as comp \gset
+do $$ begin
+  insert into compromissos_resposta (empresa_id, candidatura_id, prometido_para) select empresa_id, candidatura_id, now() from compromissos_resposta limit 1;
+  raise exception 'FALHA dois prazos abertos';
+exception when unique_violation then raise notice 'OK só um prazo aberto por candidatura'; end $$;
+do $$ begin
+  perform public.remarcar_compromisso((select id from compromissos_resposta limit 1), now() + interval '5 days', '  ');
+  raise exception 'FALHA remarcou sem motivo';
+exception when check_violation then raise notice 'OK remarcar exige motivo'; end $$;
+select public.remarcar_compromisso(:'comp', now() + interval '5 days', 'Gestor de férias', true) as comp2 \gset
+select (select status from compromissos_resposta where id = :'comp') = 'remarcado'
+  and (select substitui_id = :'comp' and comunicado_em is not null from compromissos_resposta where id = :'comp2') as rem \gset
+\if :rem \echo OK remarcar fecha o antigo e abre o novo \else \echo FALHA remarcar \quit \endif
+update compromissos_resposta set status = 'cumprido' where id = :'comp2';
+select cumprido_em is not null as cump from compromissos_resposta where id = :'comp2' \gset
+\if :cump \echo OK cumprir registra a data \else \echo FALHA cumprir \quit \endif
+select count(*) >= 3 as evc from eventos where entidade = 'compromisso' and candidatura_id = :'ctura' \gset
+\if :evc \echo OK histórico dos prazos \else \echo FALHA histórico prazos \quit \endif
+select count(*) >= 1 as ret from retornos \gset
+\if :ret \echo OK visão de retornos \else \echo FALHA retornos \quit \endif
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select count(*) = 0 as ret_iso from retornos \gset
+\if :ret_iso \echo OK retornos isolados por empresa \else \echo FALHA isolamento retornos \quit \endif
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  update compromissos_resposta set status = 'cancelado';
+  if found then raise exception 'FALHA gestor mexeu em prazo'; end if;
+  raise notice 'OK gestor vê mas não altera prazos';
+end $$;
+reset role;
+
 -- Último admin protegido
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 do $$ begin

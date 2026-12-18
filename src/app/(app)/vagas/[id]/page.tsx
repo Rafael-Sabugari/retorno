@@ -6,7 +6,7 @@ import { pessoasDaEmpresa } from "@/lib/dados";
 import { salvarEtapasVaga } from "@/actions/vagas";
 import { Aviso, Cartao, Etiqueta } from "@/components/ui";
 import { EditorEtapas, type Etapa } from "@/components/app/EditorEtapas";
-import { dataCurta, dataHora, faixaSalarial, haQuantoTempo, MODELO_TRABALHO, PRIORIDADE, situacaoEtapa, STATUS_CANDIDATURA, STATUS_VAGA, type StatusCandidatura, type StatusVaga } from "@/lib/formato";
+import { dataCurta, dataHora, faixaSalarial, haQuantoTempo, MODELO_TRABALHO, prazoRelativo, PRIORIDADE, situacaoEtapa, STATUS_CANDIDATURA, STATUS_VAGA, type StatusCandidatura, type StatusVaga } from "@/lib/formato";
 import { MoverEtapa } from "@/components/app/MoverEtapa";
 import { AcoesStatus } from "./AcoesStatus";
 
@@ -40,6 +40,8 @@ export default async function Vaga({ params, searchParams }: PageProps<"/vagas/[
     s.supabase.from("eventos").select("id, acao, dados, ator_id, criado_em").eq("vaga_id", id).eq("entidade", "vaga").order("criado_em", { ascending: false }).limit(20),
     pessoasDaEmpresa(),
   ]);
+  const { data: prom } = await s.supabase.from("retornos").select("candidatura_id, prometido_para, comunicado_em").eq("vaga_id", id).not("prometido_para", "is", null);
+  const prometido = new Map((prom ?? []).map((r) => [r.candidatura_id as string, r as { prometido_para: string; comunicado_em: string | null }]));
   const nome = new Map(pessoas.map((x) => [x.id, x.nome]));
   const contagem: Record<string, number> = {};
   for (const c of cands ?? []) if (c.etapa_id) contagem[c.etapa_id] = (contagem[c.etapa_id] ?? 0) + 1;
@@ -126,6 +128,11 @@ export default async function Vaga({ params, searchParams }: PageProps<"/vagas/[
                                 <div className={`mb-1.5 text-[11.5px] ${alerta ? "font-semibold text-atraso" : "text-suave"}`}>
                                   {e.tipo !== "ativo" ? STATUS_CANDIDATURA[c.status as StatusCandidatura]?.nome : sit.dias === 0 ? "Entrou hoje" : `${sit.dias} dia${sit.dias === 1 ? "" : "s"} nesta etapa${alerta ? " · prazo vencido" : ""}`}
                                 </div>
+                                {(() => {
+                                  const pr = prometido.get(c.id);
+                                  if (pr) { const r = prazoRelativo(pr.prometido_para); return <div className="mb-1.5"><Etiqueta tom={r.tom}>Retorno {r.texto}</Etiqueta></div>; }
+                                  return e.tipo === "ativo" ? <div className="mb-1.5 text-[11.5px] text-atencao">Sem prazo combinado</div> : null;
+                                })()}
                                 {equipe && <MoverEtapa compacto id={c.id} atual={c.etapa_id} etapas={etapas ?? []} nome={cand?.nome ?? "candidato"} />}
                               </li>
                             );

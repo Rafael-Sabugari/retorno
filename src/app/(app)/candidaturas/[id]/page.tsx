@@ -5,8 +5,9 @@ import { sessao } from "@/lib/sessao";
 import { pessoasDaEmpresa } from "@/lib/dados";
 import { Aviso, Cartao, Etiqueta } from "@/components/ui";
 import { MoverEtapa } from "@/components/app/MoverEtapa";
-import { dataHora, haQuantoTempo, ORIGEM, RECOMENDACAO, situacaoEtapa, STATUS_CANDIDATURA, type StatusCandidatura } from "@/lib/formato";
+import { dataExtenso, dataHora, haQuantoTempo, ORIGEM, RECOMENDACAO, situacaoEtapa, STATUS_CANDIDATURA, type StatusCandidatura } from "@/lib/formato";
 import { AcoesCandidatura, FormFeedback, FormNota } from "./Componentes";
+import { CartaoRetorno } from "./CartaoRetorno";
 
 export const metadata: Metadata = { title: "Candidato na vaga" };
 
@@ -21,6 +22,12 @@ function descrever(e: Evento) {
     case "nota_adicionada": return "Nota interna adicionada";
     case "feedback_registrado": return "Feedback registrado";
     case "entrevista_agendada": return "Entrevista agendada";
+    case "prazo_definido": return `Prazo de retorno combinado: ${d.prometido_para ? dataExtenso(d.prometido_para) : "—"}`;
+    case "prazo_remarcado": return `Prazo remarcado para ${d.prometido_para ? dataExtenso(d.prometido_para) : "—"}${d.motivo ? ` — ${d.motivo}` : ""}`;
+    case "prazo_comunicado": return "Prazo informado ao candidato";
+    case "prazo_cumprido": return "Retorno dado dentro do combinado";
+    case "prazo_aberto": return "Retorno marcado como pendente de novo";
+    case "prazo_cancelado": return "Prazo cancelado";
     default: return e.acao.replace(/_/g, " ");
   }
 }
@@ -38,14 +45,17 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
   const cand = c.candidatos as unknown as { id: string; nome: string; email: string | null; telefone: string | null; linkedin: string | null; cidade: string | null; origem: string };
   const vaga = c.vagas as unknown as { id: string; titulo: string; criterios: string[]; status: string };
 
-  const [{ data: etapas }, { data: feedbacks }, { data: notas }, { data: eventos }, { data: outras }, pessoas] = await Promise.all([
+  const [{ data: etapas }, { data: feedbacks }, { data: notas }, { data: eventos }, { data: outras }, pessoas, { data: comps }] = await Promise.all([
     s.supabase.from("etapas_vaga").select("id, nome, tipo, prazo_retorno_dias").eq("vaga_id", c.vaga_id).order("ordem"),
     s.supabase.from("feedbacks").select("id, autor_id, recomendacao, texto, visibilidade, criado_em").eq("candidatura_id", id).order("criado_em", { ascending: false }),
     equipe ? s.supabase.from("notas").select("id, autor_id, texto, criado_em").eq("candidatura_id", id).order("criado_em", { ascending: false }) : Promise.resolve({ data: [] as { id: string; autor_id: string | null; texto: string; criado_em: string }[] }),
     s.supabase.from("eventos").select("id, acao, entidade, dados, ator_id, criado_em").eq("candidatura_id", id).order("criado_em", { ascending: false }).limit(50),
     equipe ? s.supabase.from("candidaturas").select("id, status, vagas(titulo)").eq("candidato_id", cand.id).neq("id", id) : Promise.resolve({ data: [] }),
     pessoasDaEmpresa(),
+    s.supabase.from("compromissos_resposta").select("id, prometido_para, comunicado_em, status, cumprido_em").eq("candidatura_id", id).in("status", ["aberto", "cumprido"]).order("criado_em", { ascending: false }).limit(5),
   ]);
+  const aberto = (comps ?? []).find((x) => x.status === "aberto") ?? null;
+  const ultimoCumprido = (comps ?? []).find((x) => x.status === "cumprido") ?? null;
   const nome = new Map(pessoas.map((x) => [x.id, x.nome]));
   const etapa = (etapas ?? []).find((e) => e.id === c.etapa_id);
   const sit = etapa ? situacaoEtapa(c.etapa_desde, etapa.prazo_retorno_dias) : null;
@@ -142,6 +152,10 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
           </div>
 
           <div className="grid content-start gap-4">
+            <Cartao className={`p-5 ${aberto && new Date(aberto.prometido_para) < new Date() ? "border-atraso/40" : ""}`}>
+              <h2 className="mb-3 text-[15px] font-bold">Próximo retorno ao candidato</h2>
+              <CartaoRetorno candidaturaId={c.id} compromisso={aberto} ultimoCumprido={ultimoCumprido} prazoPadrao={etapa?.prazo_retorno_dias ?? 3} nome={cand.nome} podeEditar={equipe} />
+            </Cartao>
             <Cartao className="p-5">
               <h2 className="mb-3 text-[15px] font-bold">Contato</h2>
               <dl className="grid gap-2.5 text-[14px]">

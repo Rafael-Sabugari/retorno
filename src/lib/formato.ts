@@ -91,3 +91,34 @@ export function situacaoEtapa(desde: string, prazo: number) {
   const dias = diasDesde(desde);
   return { dias, atrasado: dias > prazo, perto: dias === prazo };
 }
+
+/** Data de hoje (AAAA-MM-DD) no fuso de São Paulo, somando dias se pedido. */
+export function hojeMais(dias = 0) {
+  const d = new Date(new Date().toLocaleString("en-US", { timeZone: FUSO }));
+  d.setDate(d.getDate() + dias);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** "AAAA-MM-DD" → fim do dia em São Paulo (o candidato terá notícias até esse dia). */
+export function fimDoDia(data: string) {
+  return new Date(`${data}T23:59:00-03:00`).toISOString();
+}
+
+/** Data em AAAA-MM-DD (fuso de São Paulo) a partir de um ISO. */
+export function diaISO(iso: string) {
+  const d = new Date(new Date(iso).toLocaleString("en-US", { timeZone: FUSO }));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Como falar de um prazo prometido: vencido, hoje, amanhã, em X dias. */
+export function prazoRelativo(iso: string): { texto: string; tom: "atraso" | "atencao" | "ok" | "neutro"; dias: number } {
+  const dias = -diasDesde(iso);
+  if (dias < 0) return { texto: `vencido há ${-dias} dia${dias === -1 ? "" : "s"}`, tom: "atraso", dias };
+  if (dias === 0) return { texto: "vence hoje", tom: "atencao", dias };
+  if (dias === 1) return { texto: "vence amanhã", tom: "atencao", dias };
+  return { texto: `em ${dias} dias`, tom: "ok", dias };
+}
+
+export function dataExtenso(iso: string) {
+  return new Date(iso).toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short", timeZone: FUSO }).replace(/\./g, "");
+}
