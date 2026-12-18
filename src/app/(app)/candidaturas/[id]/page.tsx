@@ -11,6 +11,8 @@ import { CartaoRetorno } from "./CartaoRetorno";
 import { CANAIS, type Canal } from "@/lib/modelos";
 import { ListaMensagens, NovaMensagem } from "./Mensagens";
 import { empresaAtual } from "@/lib/dados";
+import { carregarPendencias } from "@/lib/pendencias";
+import { ItemPendencia, NovaPendencia } from "@/components/app/Pendencias";
 
 export const metadata: Metadata = { title: "Candidato na vaga" };
 
@@ -30,6 +32,10 @@ function descrever(e: Evento) {
     case "mensagem_aberta": return `Mensagem aberta no ${CANAIS[d.canal as Canal] ?? "app"}`;
     case "mensagem_enviada": return `Mensagem enviada por ${CANAIS[d.canal as Canal] ?? d.canal} (confirmado)`;
     case "mensagem_descartada": return "Mensagem descartada";
+    case "pendencia_criada": return `Pendência registrada: ${d.motivo}`;
+    case "pendencia_resolvida": return `Pendência resolvida: ${d.motivo}`;
+    case "pendencia_cancelada": return `Pendência cancelada: ${d.motivo}`;
+    case "pendencia_aberta": return `Pendência reaberta: ${d.motivo}`;
     case "prazo_definido": return `Prazo de retorno combinado: ${d.prometido_para ? dataExtenso(d.prometido_para) : "—"}`;
     case "prazo_remarcado": return `Prazo remarcado para ${d.prometido_para ? dataExtenso(d.prometido_para) : "—"}${d.motivo ? ` — ${d.motivo}` : ""}`;
     case "prazo_comunicado": return "Prazo informado ao candidato";
@@ -69,6 +75,7 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
         empresaAtual(),
       ])
     : [{ data: [] }, { data: [] }, null];
+  const pendencias = await carregarPendencias({ candidatura_id: id });
   const aberto = (comps ?? []).find((x) => x.status === "aberto") ?? null;
   const ultimoCumprido = (comps ?? []).find((x) => x.status === "cumprido") ?? null;
   const nome = new Map(pessoas.map((x) => [x.id, x.nome]));
@@ -122,6 +129,20 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
                   <AcoesCandidatura id={c.id} status={c.status} nome={cand.nome} />
                   {c.motivo_saida && <p className="mt-2 text-[12.5px] text-suave">Motivo registrado: {c.motivo_saida}</p>}
                 </div>
+              </Cartao>
+            )}
+
+            {(equipe || pendencias.length > 0) && (
+              <Cartao>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-linha px-5 py-4">
+                  <h2 className="text-[16px] font-bold">Pendências {pendencias.length > 0 && <span className="text-suave">({pendencias.length})</span>}</h2>
+                </div>
+                {pendencias.length > 0 && (
+                  <ul className="divide-y divide-linha border-b border-linha">
+                    {pendencias.map((x) => <ItemPendencia key={x.id} p={{ ...x, contexto: null }} podeResolver={equipe || x.aguardando === "gestor"} podeCancelar={equipe} />)}
+                  </ul>
+                )}
+                {equipe && <div className="p-5"><NovaPendencia candidaturaId={c.id} pessoas={pessoas} consultoria={Boolean(empresa?.modo_consultoria)} /></div>}
               </Cartao>
             )}
 

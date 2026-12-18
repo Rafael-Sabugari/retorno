@@ -128,3 +128,11 @@ export function dataExtenso(iso: string) {
 export function dataLonga(iso: string) {
   return new Date(iso).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: FUSO });
 }
+
+export const AGUARDANDO = {
+  recrutadora: { nome: "Ação da equipe", tom: "pri" },
+  gestor: { nome: "Aguardando gestor", tom: "atencao" },
+  cliente: { nome: "Aguardando cliente", tom: "atencao" },
+  candidato: { nome: "Aguardando candidato", tom: "neutro" },
+} as const;
+export type Aguardando = keyof typeof AGUARDANDO;

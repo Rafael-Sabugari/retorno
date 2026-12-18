@@ -236,6 +236,28 @@ select count(*) = 0 as gm from mensagens \gset
 \if :gm \echo OK gestor não vê mensagens \else \echo FALHA gestor mensagens \quit \endif
 reset role;
 
+-- Entrega 6: pendências
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into pendencias (empresa_id, candidatura_id, aguardando, motivo, proxima_acao) values (:'empresa_a', :'ctura', 'gestor', 'Feedback da entrevista', 'Gestor avaliar') returning id as pend \gset
+select vaga_id = :'vaga_a' as pv from pendencias where id = :'pend' \gset
+\if :pv \echo OK pendência de candidatura leva a vaga \else \echo FALHA vaga da pendência \quit \endif
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select count(*) = 1 as gp from pendencias \gset
+\if :gp \echo OK gestor vê pendência da vaga dele \else \echo FALHA gestor pendência \quit \endif
+do $$ begin
+  update pendencias set motivo = 'mudei';
+  raise exception 'FALHA gestor editou pendência';
+exception when insufficient_privilege then raise notice 'OK gestor não muda o conteúdo da pendência'; end $$;
+update pendencias set status = 'resolvida' where id = :'pend';
+select resolvida_por = '00000000-0000-0000-0000-00000000000c' and resolvida_em is not null as gr from pendencias where id = :'pend' \gset
+\if :gr \echo OK gestor resolve e fica registrado \else \echo FALHA gestor resolver \quit \endif
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select count(*) = 0 as bp from pendencias \gset
+\if :bp \echo OK pendências isoladas por empresa \else \echo FALHA isolamento pendências \quit \endif
+reset role;
+
 -- Último admin protegido
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 do $$ begin

@@ -8,6 +8,9 @@ import { Aviso, Cartao, Etiqueta } from "@/components/ui";
 import { EditorEtapas, type Etapa } from "@/components/app/EditorEtapas";
 import { dataCurta, dataHora, faixaSalarial, haQuantoTempo, MODELO_TRABALHO, prazoRelativo, PRIORIDADE, situacaoEtapa, STATUS_CANDIDATURA, STATUS_VAGA, type StatusCandidatura, type StatusVaga } from "@/lib/formato";
 import { MoverEtapa } from "@/components/app/MoverEtapa";
+import { ItemPendencia, NovaPendencia } from "@/components/app/Pendencias";
+import { carregarPendencias } from "@/lib/pendencias";
+import { empresaAtual } from "@/lib/dados";
 import { AcoesStatus } from "./AcoesStatus";
 
 export async function generateMetadata({ params }: PageProps<"/vagas/[id]">): Promise<Metadata> {
@@ -42,6 +45,8 @@ export default async function Vaga({ params, searchParams }: PageProps<"/vagas/[
   ]);
   const { data: prom } = await s.supabase.from("retornos").select("candidatura_id, prometido_para, comunicado_em").eq("vaga_id", id).not("prometido_para", "is", null);
   const prometido = new Map((prom ?? []).map((r) => [r.candidatura_id as string, r as { prometido_para: string; comunicado_em: string | null }]));
+  const [pendTodas, empresa] = await Promise.all([carregarPendencias(), empresaAtual()]);
+  const pendencias = pendTodas.filter((x) => x.contexto?.href === `/vagas/${id}` || (x.contexto && (cands ?? []).some((c) => x.contexto!.href === `/candidaturas/${c.id}`)));
   const nome = new Map(pessoas.map((x) => [x.id, x.nome]));
   const contagem: Record<string, number> = {};
   for (const c of cands ?? []) if (c.etapa_id) contagem[c.etapa_id] = (contagem[c.etapa_id] ?? 0) + 1;
@@ -178,6 +183,17 @@ export default async function Vaga({ params, searchParams }: PageProps<"/vagas/[
           </div>
 
           <div className="grid min-w-0 content-start gap-4">
+            {(equipe || pendencias.length > 0) && (
+              <Cartao>
+                <h2 className="border-b border-linha px-5 py-4 text-[15px] font-bold">Pendências {pendencias.length > 0 && <span className="text-suave">({pendencias.length})</span>}</h2>
+                {pendencias.length > 0 && (
+                  <ul className="divide-y divide-linha border-b border-linha">
+                    {pendencias.map((x) => <ItemPendencia key={x.id} p={x.contexto?.href === `/vagas/${id}` ? { ...x, contexto: null } : x} podeResolver={equipe || x.aguardando === "gestor"} podeCancelar={equipe} />)}
+                  </ul>
+                )}
+                {equipe && <div className="p-5"><NovaPendencia vagaId={id} pessoas={pessoas} consultoria={empresa.modo_consultoria || Boolean(cliente)} /></div>}
+              </Cartao>
+            )}
             {equipe && (
               <Cartao className="p-5">
                 <h2 className="mb-3 text-[15px] font-bold">Situação da vaga</h2>
