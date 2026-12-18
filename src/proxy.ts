@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { PUBLICO } from "@/lib/publico";
 
 const PUBLICAS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/auth"];
 
@@ -7,9 +8,8 @@ const PUBLICAS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", 
 // A autorização de verdade acontece no banco (RLS) e nas páginas do servidor.
 export async function proxy(request: NextRequest) {
   let resposta = NextResponse.next({ request });
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return resposta;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || PUBLICO.supabaseUrl;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || PUBLICO.supabaseKey;
 
   const supabase = createServerClient(url, key, {
     cookies: {
