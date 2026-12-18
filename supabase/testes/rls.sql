@@ -39,11 +39,10 @@ insert into notas (empresa_id, candidatura_id, autor_id, texto) values (:'empres
 update candidaturas set etapa_id = (select id from etapas_vaga where vaga_id = :'vaga_a' and ordem = 2) where id = :'ctura';
 select count(*) >= 3 as ev from eventos where candidatura_id = :'ctura' \gset
 \if :ev \echo OK eventos registrados \else \echo FALHA eventos \quit \endif
--- mensagem só "enviada" com confirmação
-do $$ begin
-  insert into mensagens (empresa_id, candidatura_id, canal, texto, estado) select empresa_id, id, 'whatsapp', 'oi', 'enviada' from candidaturas limit 1;
-  raise exception 'FALHA: aceitou enviada sem confirmação';
-exception when check_violation then raise notice 'OK enviada exige confirmação'; end $$;
+-- registrar mensagem já enviada guarda quem confirmou
+insert into mensagens (empresa_id, candidatura_id, canal, texto, estado) select empresa_id, id, 'telefone', 'liguei', 'enviada' from candidaturas limit 1;
+select count(*) = 1 as env_conf from mensagens where confirmada_por = auth.uid() \gset
+\if :env_conf \echo OK enviada registra a pessoa que confirmou \else \echo FALHA confirmação no registro \quit \endif
 -- convite para o gestor e para Rita (recrutadora)
 insert into convites (empresa_id, email, papel) values (:'empresa_a', 'gestor@a.com', 'gestor') returning token as tok_g \gset
 insert into convites (empresa_id, email, papel) values (:'empresa_a', 'rita@a.com', 'recrutador') returning token as tok_r \gset
@@ -208,6 +207,33 @@ do $$ begin
   if found then raise exception 'FALHA gestor mexeu em prazo'; end if;
   raise notice 'OK gestor vê mas não altera prazos';
 end $$;
+reset role;
+
+-- Entrega 5: mensagens
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+insert into mensagens (empresa_id, candidatura_id, canal, texto) values (:'empresa_a', :'ctura', 'whatsapp', 'Olá Marina') returning id as msg \gset
+update mensagens set estado = 'copiada' where id = :'msg';
+update mensagens set estado = 'enviada' where id = :'msg';
+select confirmada_por = '00000000-0000-0000-0000-00000000000d' and confirmada_em is not null as conf from mensagens where id = :'msg' \gset
+\if :conf \echo OK enviada registra quem confirmou \else \echo FALHA confirmação \quit \endif
+do $$ begin
+  update mensagens set texto = 'alterado' where estado = 'enviada';
+  raise exception 'FALHA editou mensagem enviada';
+exception when check_violation then raise notice 'OK mensagem enviada não muda'; end $$;
+select count(*) >= 3 as evm from eventos where entidade = 'mensagem' and candidatura_id = :'ctura' \gset
+\if :evm \echo OK histórico das mensagens \else \echo FALHA histórico mensagens \quit \endif
+reset role;
+-- Sem usuário (ex.: automação), ninguém marca como enviada
+insert into mensagens (empresa_id, candidatura_id, canal, texto) values (:'empresa_a', :'ctura', 'email', 'teste') returning id as msg2 \gset
+select set_config('t.m2', :'msg2', false);
+do $$ begin
+  perform set_config('request.jwt.claim.sub', '', false);
+  update mensagens set estado = 'enviada' where id = current_setting('t.m2')::uuid;
+  raise exception 'FALHA enviou sem pessoa';
+exception when check_violation then raise notice 'OK só uma pessoa confirma o envio'; end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select count(*) = 0 as gm from mensagens \gset
+\if :gm \echo OK gestor não vê mensagens \else \echo FALHA gestor mensagens \quit \endif
 reset role;
 
 -- Último admin protegido

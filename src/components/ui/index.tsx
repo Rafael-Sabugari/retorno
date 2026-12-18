@@ -25,7 +25,7 @@ export function Botao({ variante = "secundario", className, ...p }: ButtonHTMLAt
 
 export function Campo({ rotulo, erro, ajuda, children, obrigatorio }: { rotulo: string; erro?: string; ajuda?: string; children: ReactNode; obrigatorio?: boolean }) {
   return (
-    <label className="grid gap-1.5">
+    <label className="grid content-start gap-1.5 self-start">
       <span className="text-[13px] font-semibold text-tinta">
         {rotulo}
         {obrigatorio && <span className="text-atraso"> *</span>}

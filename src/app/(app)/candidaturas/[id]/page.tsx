@@ -90,7 +90,7 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
         )}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
-          <div className="grid content-start gap-4">
+          <div className="grid min-w-0 content-start gap-4">
             {equipe && (
               <Cartao className="grid gap-4 p-5 sm:grid-cols-2">
                 <div>
@@ -151,7 +151,7 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
             )}
           </div>
 
-          <div className="grid content-start gap-4">
+          <div className="grid min-w-0 content-start gap-4">
             <Cartao className={`p-5 ${aberto && new Date(aberto.prometido_para) < new Date() ? "border-atraso/40" : ""}`}>
               <h2 className="mb-3 text-[15px] font-bold">Próximo retorno ao candidato</h2>
               <CartaoRetorno candidaturaId={c.id} compromisso={aberto} ultimoCumprido={ultimoCumprido} prazoPadrao={etapa?.prazo_retorno_dias ?? 3} nome={cand.nome} podeEditar={equipe} />
