@@ -327,4 +327,15 @@ do $$ begin
   raise exception 'FALHA removeu último admin';
 exception when others then raise notice 'OK último admin protegido (%)', sqlerrm; end $$;
 reset role;
+
+-- Endurecimento: visitante sem login só executa as 4 funções públicas
+select count(*) = 4 as anon_fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute') \gset
+\if :anon_fn \echo OK visitante só executa as funções dos links \else \echo FALHA funções expostas \quit \endif
+select count(*) = 0 as anon_tab from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' \gset
+\if :anon_tab \echo OK visitante não tem acesso a tabelas \else \echo FALHA tabelas expostas \quit \endif
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select count(*) >= 1 as ainda from vagas \gset
+\if :ainda \echo OK usuários logados continuam funcionando \else \echo FALHA quebrou acesso logado \quit \endif
+reset role;
 \echo TODOS OS TESTES PASSARAM

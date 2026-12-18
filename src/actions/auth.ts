@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { caminhoInterno } from "@/lib/destino";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { env } from "@/lib/env";
 
@@ -19,10 +20,7 @@ function traduzir(msg: string) {
   return "Não foi possível concluir agora. Tente novamente.";
 }
 
-function destinoSeguro(v: FormDataEntryValue | null) {
-  const s = typeof v === "string" ? v : "";
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/inicio";
-}
+const destinoSeguro = (v: FormDataEntryValue | null) => caminhoInterno(v);
 
 export async function entrar(_: Estado, form: FormData): Promise<Estado> {
   const dados = z.object({ email, senha: z.string().min(1, "Informe a senha.") }).safeParse({

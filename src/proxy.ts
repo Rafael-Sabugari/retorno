@@ -4,6 +4,25 @@ import { PUBLICO } from "@/lib/publico";
 
 const PUBLICAS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/auth", "/acompanhar", "/cliente"];
 
+// Cabeçalhos de segurança em todas as respostas (inclusive redirecionamentos).
+const SEGURANCA: Record<string, string> = {
+  "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+};
+function proteger(r: NextResponse, caminho: string) {
+  for (const [k, v] of Object.entries(SEGURANCA)) r.headers.set(k, v);
+  // Links secretos: não vazam no Referer nem ficam em cache compartilhado.
+  if (caminho.startsWith("/acompanhar/") || caminho.startsWith("/cliente/")) {
+    r.headers.set("Referrer-Policy", "no-referrer");
+    r.headers.set("Cache-Control", "private, no-store");
+  }
+  return r;
+}
+
 // Renova a sessão do Supabase a cada requisição e faz a checagem otimista de login.
 // A autorização de verdade acontece no banco (RLS) e nas páginas do servidor.
 export async function proxy(request: NextRequest) {
@@ -31,15 +50,15 @@ export async function proxy(request: NextRequest) {
     const destino = request.nextUrl.clone();
     destino.pathname = "/entrar";
     destino.search = caminho !== "/" ? `?voltar=${encodeURIComponent(caminho)}` : "";
-    return NextResponse.redirect(destino);
+    return proteger(NextResponse.redirect(destino), caminho);
   }
   if (logado && (caminho === "/entrar" || caminho === "/cadastro")) {
     const destino = request.nextUrl.clone();
     destino.pathname = "/inicio";
     destino.search = "";
-    return NextResponse.redirect(destino);
+    return proteger(NextResponse.redirect(destino), caminho);
   }
-  return resposta;
+  return proteger(resposta, caminho);
 }
 
 export const config = {
