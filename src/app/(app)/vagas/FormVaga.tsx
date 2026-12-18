@@ -58,7 +58,7 @@ export function FormVaga({ inicial, clientes, pessoas, consultoria, etapas, volt
   const outros = pessoas.filter((p) => p.papel !== "gestor");
 
   return (
-    <form ref={form} action={acao} noValidate className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+    <form ref={form} action={acao} noValidate className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
       <input type="hidden" name="id" value={inicial.id ?? ""} />
       <nav aria-label="Passos" className="lg:sticky lg:top-24 lg:self-start">
         <ol className="flex gap-2 overflow-x-auto lg:grid">
