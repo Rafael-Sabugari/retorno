@@ -11,6 +11,7 @@ const I = {
   vagas: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" /></>,
   retornos: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   candidatos: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></>,
+  modelos: <><path d="M4 5h16v11H8l-4 4z" /><path d="M8 9h8M8 12h5" /></>,
   clientes: <><path d="M3 21V7l9-4 9 4v14" /><path d="M9 21v-6h6v6M8 10h.01M12 10h.01M16 10h.01" /></>,
   config: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></>,
 };
@@ -25,6 +26,7 @@ export function Lateral({ plano, papel, consultoria }: { plano: string; papel: "
     { href: "/retornos", rotulo: "Retornos", icone: <Svg>{I.retornos}</Svg> },
     { href: "/vagas", rotulo: equipe ? "Vagas" : "Minhas vagas", icone: <Svg>{I.vagas}</Svg> },
     ...(equipe ? [{ href: "/candidatos", rotulo: "Candidatos", icone: <Svg>{I.candidatos}</Svg> }] : []),
+    ...(equipe ? [{ href: "/modelos", rotulo: "Modelos", icone: <Svg>{I.modelos}</Svg> }] : []),
     ...(equipe && consultoria ? [{ href: "/clientes", rotulo: "Clientes", icone: <Svg>{I.clientes}</Svg> }] : []),
   ];
   const RODAPE: Item[] = papel === "admin" ? [{ href: "/configuracoes", rotulo: "Configurações", icone: <Svg>{I.config}</Svg> }] : [];

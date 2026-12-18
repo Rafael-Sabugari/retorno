@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -38,9 +38,9 @@ export function Campo({ rotulo, erro, ajuda, children, obrigatorio }: { rotulo: 
 }
 
 const base = "w-full rounded-lg border border-linha bg-cartao px-3 text-[15px] text-tinta placeholder:text-suave/70 focus:border-pri focus:outline-none focus:ring-2 focus:ring-pri/20";
-export const Entrada = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(base, "min-h-11", className)} />;
-export const Selecao = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(base, "min-h-11", className)} />;
-export const Texto = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(base, "min-h-24 py-2.5", className)} />;
+export const Entrada = ({ className, ...p }: ComponentProps<"input">) => <input {...p} className={cx(base, "min-h-11", className)} />;
+export const Selecao = ({ className, ...p }: ComponentProps<"select">) => <select {...p} className={cx(base, "min-h-11", className)} />;
+export const Texto = ({ className, ...p }: ComponentProps<"textarea">) => <textarea {...p} className={cx(base, "min-h-24 py-2.5", className)} />;
 
 export function Cartao({ children, className }: { children: ReactNode; className?: string }) {
   return <section className={cx("rounded-cartao border border-linha bg-cartao shadow-[0_1px_3px_rgba(16,24,40,.04)]", className)}>{children}</section>;

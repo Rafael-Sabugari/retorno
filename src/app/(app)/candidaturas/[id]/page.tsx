@@ -8,6 +8,9 @@ import { MoverEtapa } from "@/components/app/MoverEtapa";
 import { dataExtenso, dataHora, haQuantoTempo, ORIGEM, RECOMENDACAO, situacaoEtapa, STATUS_CANDIDATURA, type StatusCandidatura } from "@/lib/formato";
 import { AcoesCandidatura, FormFeedback, FormNota } from "./Componentes";
 import { CartaoRetorno } from "./CartaoRetorno";
+import { CANAIS, type Canal } from "@/lib/modelos";
+import { ListaMensagens, NovaMensagem } from "./Mensagens";
+import { empresaAtual } from "@/lib/dados";
 
 export const metadata: Metadata = { title: "Candidato na vaga" };
 
@@ -22,6 +25,11 @@ function descrever(e: Evento) {
     case "nota_adicionada": return "Nota interna adicionada";
     case "feedback_registrado": return "Feedback registrado";
     case "entrevista_agendada": return "Entrevista agendada";
+    case "mensagem_preparada": return `Mensagem preparada (${CANAIS[d.canal as Canal] ?? d.canal})`;
+    case "mensagem_copiada": return "Texto da mensagem copiado";
+    case "mensagem_aberta": return `Mensagem aberta no ${CANAIS[d.canal as Canal] ?? "app"}`;
+    case "mensagem_enviada": return `Mensagem enviada por ${CANAIS[d.canal as Canal] ?? d.canal} (confirmado)`;
+    case "mensagem_descartada": return "Mensagem descartada";
     case "prazo_definido": return `Prazo de retorno combinado: ${d.prometido_para ? dataExtenso(d.prometido_para) : "—"}`;
     case "prazo_remarcado": return `Prazo remarcado para ${d.prometido_para ? dataExtenso(d.prometido_para) : "—"}${d.motivo ? ` — ${d.motivo}` : ""}`;
     case "prazo_comunicado": return "Prazo informado ao candidato";
@@ -39,11 +47,11 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
   const equipe = s.atual.papel !== "gestor";
   const { data: c } = await s.supabase
     .from("candidaturas")
-    .select("id, vaga_id, etapa_id, etapa_desde, status, motivo_saida, criado_em, candidatos(id, nome, email, telefone, linkedin, cidade, origem), vagas(id, titulo, criterios, status)")
+    .select("id, vaga_id, etapa_id, etapa_desde, status, motivo_saida, criado_em, candidatos(id, nome, email, telefone, linkedin, cidade, origem), vagas(id, titulo, criterios, status, clientes(nome))")
     .eq("id", id).eq("empresa_id", s.atual.empresa_id).maybeSingle();
   if (!c) notFound();
   const cand = c.candidatos as unknown as { id: string; nome: string; email: string | null; telefone: string | null; linkedin: string | null; cidade: string | null; origem: string };
-  const vaga = c.vagas as unknown as { id: string; titulo: string; criterios: string[]; status: string };
+  const vaga = c.vagas as unknown as { id: string; titulo: string; criterios: string[]; status: string; clientes: { nome: string } | null };
 
   const [{ data: etapas }, { data: feedbacks }, { data: notas }, { data: eventos }, { data: outras }, pessoas, { data: comps }] = await Promise.all([
     s.supabase.from("etapas_vaga").select("id, nome, tipo, prazo_retorno_dias").eq("vaga_id", c.vaga_id).order("ordem"),
@@ -54,12 +62,24 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
     pessoasDaEmpresa(),
     s.supabase.from("compromissos_resposta").select("id, prometido_para, comunicado_em, status, cumprido_em").eq("candidatura_id", id).in("status", ["aberto", "cumprido"]).order("criado_em", { ascending: false }).limit(5),
   ]);
+  const [{ data: modelos }, { data: msgs }, empresa] = equipe
+    ? await Promise.all([
+        s.supabase.from("modelos_mensagem").select("id, nome, assunto, corpo").eq("empresa_id", s.atual.empresa_id).order("criado_em"),
+        s.supabase.from("mensagens").select("id, canal, assunto, texto, estado, criado_em, confirmada_em, confirmada_por").eq("candidatura_id", id).order("criado_em", { ascending: false }),
+        empresaAtual(),
+      ])
+    : [{ data: [] }, { data: [] }, null];
   const aberto = (comps ?? []).find((x) => x.status === "aberto") ?? null;
   const ultimoCumprido = (comps ?? []).find((x) => x.status === "cumprido") ?? null;
   const nome = new Map(pessoas.map((x) => [x.id, x.nome]));
   const etapa = (etapas ?? []).find((e) => e.id === c.etapa_id);
   const sit = etapa ? situacaoEtapa(c.etapa_desde, etapa.prazo_retorno_dias) : null;
   const st = STATUS_CANDIDATURA[c.status as StatusCandidatura];
+  const valores = {
+    nome: cand.nome.split(" ")[0], nome_completo: cand.nome, vaga: vaga.titulo, etapa: etapa?.nome,
+    prazo: aberto ? dataExtenso(aberto.prometido_para) : undefined, empresa: vaga.clientes?.nome ?? empresa?.nome, recrutadora: s.nome,
+  };
+  const mensagens = (msgs ?? []).map((m) => ({ ...m, confirmada_por_nome: m.confirmada_por ? nome.get(m.confirmada_por) ?? null : null }));
   const linkedin = cand.linkedin ? (cand.linkedin.startsWith("http") ? cand.linkedin : `https://${cand.linkedin}`) : null;
 
   return (
@@ -101,6 +121,19 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
                   <h2 className="mb-2 text-[15px] font-bold">Participação</h2>
                   <AcoesCandidatura id={c.id} status={c.status} nome={cand.nome} />
                   {c.motivo_saida && <p className="mt-2 text-[12.5px] text-suave">Motivo registrado: {c.motivo_saida}</p>}
+                </div>
+              </Cartao>
+            )}
+
+            {equipe && (
+              <Cartao>
+                <div className="border-b border-linha px-5 py-4">
+                  <h2 className="text-[16px] font-bold">Mensagens ao candidato</h2>
+                  <p className="mt-0.5 text-[12.5px] text-suave">Prepare com um modelo, envie pelo seu WhatsApp ou e-mail e confirme aqui. Nada sai sem você.</p>
+                </div>
+                <div className="grid gap-4 p-5">
+                  <NovaMensagem candidaturaId={c.id} modelos={modelos ?? []} valores={valores} telefone={cand.telefone} temPrazo={Boolean(aberto)} />
+                  <ListaMensagens candidaturaId={c.id} mensagens={mensagens as never} telefone={cand.telefone} email={cand.email} temPrazo={Boolean(aberto)} />
                 </div>
               </Cartao>
             )}
