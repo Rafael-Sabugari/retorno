@@ -1,20 +1,21 @@
 "use client";
 import { useState, useTransition } from "react";
 import { moverEtapa } from "@/actions/candidatos";
+import { useDesfazer } from "@/components/app/Desfazer";
 
 /** Seletor para mover a candidatura de etapa, com "Desfazer" logo após a mudança. */
 export function MoverEtapa({ id, atual, etapas, nome, compacto }: { id: string; atual: string | null; etapas: { id: string; nome: string }[]; nome: string; compacto?: boolean }) {
   const [pendente, iniciar] = useTransition();
   const [erro, setErro] = useState("");
-  const [desfazer, setDesfazer] = useState<string | null>(null);
+  const avisar = useDesfazer();
+  const enviar = (para: string) => { const f = new FormData(); f.set("id", id); f.set("etapa_id", para); return moverEtapa(f); };
 
   const mover = (para: string, de: string | null) => {
     setErro("");
-    const f = new FormData();
-    f.set("id", id);
-    f.set("etapa_id", para);
+    const destino = etapas.find((e) => e.id === para)?.nome ?? "outra etapa";
     iniciar(async () => {
-      try { await moverEtapa(f); setDesfazer(de); } catch (e) { setErro(e instanceof Error ? e.message : "Erro ao mover."); }
+      try { await enviar(para); avisar(`${nome.split(" ")[0]} foi para ${destino}.`, de ? () => enviar(de) : undefined); }
+      catch (e) { setErro(e instanceof Error ? e.message : "Erro ao mover."); }
     });
   };
 
@@ -26,12 +27,6 @@ export function MoverEtapa({ id, atual, etapas, nome, compacto }: { id: string; 
         {etapas.map((e) => <option key={e.id} value={e.id}>{compacto ? `Mover: ${e.nome}` : e.nome}</option>)}
       </select>
       {pendente && <span role="status" className="text-[12px] text-suave">Movendo…</span>}
-      {!pendente && desfazer && (
-        <span role="status" className="text-[12px]">
-          <span className="text-ok">Movido.</span>{" "}
-          <button className="font-semibold text-pri underline underline-offset-2" onClick={() => { mover(desfazer, null); }}>Desfazer</button>
-        </span>
-      )}
       {erro && <span role="alert" className="text-[12px] font-medium text-atraso">{erro}</span>}
     </div>
   );

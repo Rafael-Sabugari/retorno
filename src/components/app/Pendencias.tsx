@@ -5,6 +5,7 @@ import { criarPendencia, mudarPendencia } from "@/actions/pendencias";
 import type { Estado } from "@/actions/auth";
 import { Aviso, Botao, Campo, Entrada, Etiqueta, Selecao } from "@/components/ui";
 import { BotaoEnviar } from "@/components/app/BotaoEnviar";
+import { useDesfazer } from "@/components/app/Desfazer";
 import { AGUARDANDO, haQuantoTempo, hojeMais, prazoRelativo, type Aguardando } from "@/lib/formato";
 
 
@@ -15,23 +16,18 @@ export type Pendencia = {
 
 export function ItemPendencia({ p, podeResolver, podeCancelar }: { p: Pendencia; podeResolver: boolean; podeCancelar: boolean }) {
   const [pendente, iniciar] = useTransition();
-  const [feito, setFeito] = useState<string | null>(null);
   const [erro, setErro] = useState("");
-  const mudar = (status: string, depois: string | null) => {
+  const avisar = useDesfazer();
+  const enviar = (status: string) => { const f = new FormData(); f.set("id", p.id); f.set("status", status); return mudarPendencia(f); };
+  const mudar = (status: string, texto: string) => {
     setErro("");
-    const f = new FormData(); f.set("id", p.id); f.set("status", status);
-    iniciar(async () => { try { await mudarPendencia(f); setFeito(depois); } catch (e) { setErro(e instanceof Error ? e.message : "Erro"); } });
+    iniciar(async () => {
+      try { await enviar(status); avisar(texto, () => enviar("aberta")); }
+      catch (e) { setErro(e instanceof Error ? e.message : "Erro"); }
+    });
   };
   const ag = AGUARDANDO[p.aguardando];
   const rel = p.prazo ? prazoRelativo(p.prazo) : null;
-
-  if (feito)
-    return (
-      <li role="status" className="flex flex-wrap items-center gap-2 px-5 py-3 text-[13.5px]">
-        <span className="text-ok">{feito}</span>
-        <button disabled={pendente} className="font-semibold text-pri underline underline-offset-4" onClick={() => mudar("aberta", null)}>Desfazer</button>
-      </li>
-    );
 
   return (
     <li className="grid gap-1.5 px-5 py-3.5">
