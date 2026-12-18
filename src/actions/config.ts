@@ -14,8 +14,9 @@ export async function salvarEmpresa(_: Estado, form: FormData): Promise<Estado> 
   const d = z
     .object({ nome: z.string().trim().min(2, "Informe o nome da empresa.").max(120), retencao_meses: z.coerce.number().int().min(1).max(120) })
     .safeParse(Object.fromEntries(form));
+  const modo_consultoria = form.get("modo_consultoria") === "on";
   if (!d.success) return { erro: d.error.issues[0].message };
-  const { error } = await s.supabase.from("empresas").update(d.data).eq("id", s.atual.empresa_id);
+  const { error } = await s.supabase.from("empresas").update({ ...d.data, modo_consultoria }).eq("id", s.atual.empresa_id);
   if (error) return { erro: "Não foi possível salvar. Tente novamente." };
   revalidatePath("/", "layout");
   return { ok: "Alterações salvas." };

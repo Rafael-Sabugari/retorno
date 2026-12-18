@@ -9,16 +9,18 @@ export default async function Inicio({ searchParams }: PageProps<"/inicio">) {
   const s = await sessao();
   const p = await searchParams;
   const eid = s.atual.empresa_id;
-  const [{ count: membros }, { count: convites }] = await Promise.all([
+  const [{ count: membros }, { count: convites }, { count: vagas }] = await Promise.all([
     s.supabase.from("membros").select("*", { count: "exact", head: true }).eq("empresa_id", eid),
     s.supabase.from("convites").select("*", { count: "exact", head: true }).eq("empresa_id", eid).is("cancelado_em", null),
+    s.supabase.from("vagas").select("*", { count: "exact", head: true }).eq("empresa_id", eid),
   ]);
   const admin = s.atual.papel === "admin";
   const passos = [
     { feito: true, titulo: "Criar o workspace", texto: `${s.atual.empresa_nome} está pronto.` },
     { feito: (membros ?? 0) > 1 || (convites ?? 0) > 0, titulo: "Convidar sua equipe", texto: "Recrutadoras operam tudo; gestores veem só as vagas deles.", href: "/configuracoes/usuarios", so_admin: true },
     { feito: false, titulo: "Revisar as etapas e os prazos de retorno", texto: "Defina em quantos dias cada candidato terá notícias em cada etapa.", href: "/configuracoes/etapas", so_admin: true },
-  ].filter((x) => !x.so_admin || admin);
+    { feito: (vagas ?? 0) > 0, titulo: "Criar a primeira vaga", texto: "Com cliente, critérios de avaliação, responsável e gestor.", href: "/vagas/nova", so_equipe: true },
+  ].filter((x) => (!x.so_admin || admin) && (!("so_equipe" in x) || s.atual.papel !== "gestor"));
   const data = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
 
   return (
@@ -50,7 +52,7 @@ export default async function Inicio({ searchParams }: PageProps<"/inicio">) {
         </Cartao>
         <Cartao className="px-6 py-5">
           <h2 className="text-[15px] font-bold">O que vem a seguir</h2>
-          <p className="mt-1 text-[13.5px] text-suave">Clientes e vagas, candidatos, prazos de retorno e a fila de pendências estão sendo construídos e vão aparecer no menu assim que estiverem funcionando.</p>
+          <p className="mt-1 text-[13.5px] text-suave">Candidatos, prazos de retorno combinados com cada candidato e a fila de pendências estão sendo construídos e vão aparecer no menu assim que estiverem funcionando.</p>
         </Cartao>
       </div>
     </>

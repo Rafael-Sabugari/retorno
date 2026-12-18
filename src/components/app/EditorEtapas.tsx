@@ -1,15 +1,22 @@
 "use client";
 import { useActionState, useState } from "react";
-import { salvarEtapas } from "@/actions/config";
 import type { Estado } from "@/actions/auth";
 import { Aviso, Botao, Cartao, Etiqueta } from "@/components/ui";
 import { BotaoEnviar } from "@/components/app/BotaoEnviar";
 
 export type Etapa = { id?: string; nome: string; tipo: "ativo" | "contratado" | "reprovado"; prazo_retorno_dias: number; chave?: string };
 
-export function EditorEtapas({ inicial }: { inicial: Etapa[] }) {
+export function EditorEtapas({ inicial, salvar, titulo = "Etapas do processo", descricao, extras = {}, candidatos = {} }: {
+  inicial: Etapa[];
+  salvar: (e: Estado, f: FormData) => Promise<Estado>;
+  titulo?: string;
+  descricao: string;
+  extras?: Record<string, string>;
+  /** Quantos candidatos há em cada etapa (por id): etapas com candidatos não podem ser removidas. */
+  candidatos?: Record<string, number>;
+}) {
   const [etapas, setEtapas] = useState<Etapa[]>(inicial.map((e) => ({ ...e, chave: e.id })));
-  const [estado, acao] = useActionState<Estado, FormData>(salvarEtapas, {});
+  const [estado, acao] = useActionState<Estado, FormData>(salvar, {});
   const ativas = etapas.filter((e) => e.tipo === "ativo");
   const finais = etapas.filter((e) => e.tipo !== "ativo");
   const atualizar = (chave: string, mud: Partial<Etapa>) => setEtapas((l) => l.map((e) => (e.chave === chave ? { ...e, ...mud } : e)));
@@ -38,7 +45,9 @@ export function EditorEtapas({ inicial }: { inicial: Etapa[] }) {
           <>
             <Botao type="button" className="min-h-9 w-9 px-0" aria-label="Subir" disabled={i === 0} onClick={() => mover(i, -1)}>↑</Botao>
             <Botao type="button" className="min-h-9 w-9 px-0" aria-label="Descer" disabled={i === ativas.length - 1} onClick={() => mover(i, 1)}>↓</Botao>
-            <Botao type="button" variante="perigo" className="min-h-9 w-9 px-0" aria-label={`Remover etapa ${e.nome}`} disabled={ativas.length <= 2} onClick={() => remover(e.chave!)}>×</Botao>
+            <Botao type="button" variante="perigo" className="min-h-9 w-9 px-0" aria-label={`Remover etapa ${e.nome}`}
+              title={e.id && candidatos[e.id] ? "Há candidatos nesta etapa" : undefined}
+              disabled={ativas.length <= 2 || Boolean(e.id && candidatos[e.id])} onClick={() => remover(e.chave!)}>×</Botao>
           </>
         )}
       </div>
@@ -47,12 +56,13 @@ export function EditorEtapas({ inicial }: { inicial: Etapa[] }) {
 
   return (
     <form action={acao}>
+      {Object.entries(extras).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <input type="hidden" name="etapas" value={JSON.stringify(etapas.map((e) => ({ id: e.id, nome: e.nome, tipo: e.tipo, prazo_retorno_dias: e.prazo_retorno_dias })))} />
       <Cartao>
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-linha px-6 py-5">
           <div>
-            <h2 className="text-[17px] font-bold">Etapas do processo</h2>
-            <p className="mt-1 max-w-xl text-[13px] text-suave">Cada etapa tem um prazo de retorno: o máximo de dias que um candidato fica sem notícias nela. Mudanças valem para as próximas vagas criadas.</p>
+            <h2 className="text-[17px] font-bold">{titulo}</h2>
+            <p className="mt-1 max-w-xl text-[13px] text-suave">{descricao}</p>
           </div>
           <Botao type="button" onClick={adicionar}>+ Adicionar etapa</Botao>
         </div>

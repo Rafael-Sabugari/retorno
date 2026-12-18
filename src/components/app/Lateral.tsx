@@ -8,16 +8,22 @@ type Item = { href: string; rotulo: string; icone: ReactNode };
 
 const I = {
   inicio: <path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+  vagas: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" /></>,
+  clientes: <><path d="M3 21V7l9-4 9 4v14" /><path d="M9 21v-6h6v6M8 10h.01M12 10h.01M16 10h.01" /></>,
   config: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></>,
 };
 const Svg = ({ children }: { children: ReactNode }) => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 );
 
-const PRINCIPAL: Item[] = [{ href: "/inicio", rotulo: "Início", icone: <Svg>{I.inicio}</Svg> }];
-const RODAPE: Item[] = [{ href: "/configuracoes", rotulo: "Configurações", icone: <Svg>{I.config}</Svg> }];
-
-export function Lateral({ plano }: { plano: string }) {
+export function Lateral({ plano, papel, consultoria }: { plano: string; papel: "admin" | "recrutador" | "gestor"; consultoria: boolean }) {
+  const equipe = papel !== "gestor";
+  const PRINCIPAL: Item[] = [
+    { href: "/inicio", rotulo: "Início", icone: <Svg>{I.inicio}</Svg> },
+    { href: "/vagas", rotulo: equipe ? "Vagas" : "Minhas vagas", icone: <Svg>{I.vagas}</Svg> },
+    ...(equipe && consultoria ? [{ href: "/clientes", rotulo: "Clientes", icone: <Svg>{I.clientes}</Svg> }] : []),
+  ];
+  const RODAPE: Item[] = papel === "admin" ? [{ href: "/configuracoes", rotulo: "Configurações", icone: <Svg>{I.config}</Svg> }] : [];
   const caminho = usePathname();
   // O menu (celular) fica aberto só na página em que foi aberto: navegar fecha sozinho.
   const [abertoEm, setAbertoEm] = useState<string | null>(null);
@@ -44,7 +50,7 @@ export function Lateral({ plano }: { plano: string }) {
         <div className="mb-7 px-3"><Marca compacta /></div>
         <nav aria-label="Principal" className="grid gap-1">{PRINCIPAL.map(link)}</nav>
         <div className="mt-auto grid gap-3">
-          <nav aria-label="Conta" className="grid gap-1">{RODAPE.map(link)}</nav>
+          {RODAPE.length > 0 && <nav aria-label="Conta" className="grid gap-1">{RODAPE.map(link)}</nav>}
           <div className="rounded-lg bg-white/5 px-3 py-3 text-[12.5px] text-[#c3cbe0]">
             <div className="font-semibold text-white">Plano {plano === "gratuito" ? "Gratuito" : plano}</div>
             <div className="mt-0.5">Em fase de testes</div>

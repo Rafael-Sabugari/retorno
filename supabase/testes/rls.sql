@@ -21,7 +21,12 @@ reset role;
 -- Ana: cliente, vaga, candidato, candidatura
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 insert into clientes (empresa_id, nome) values (:'empresa_a', 'Cliente X') returning id as cli \gset
-insert into vagas (empresa_id, cliente_id, titulo, gestor_id) values (:'empresa_a', :'cli', 'Analista Financeiro', '00000000-0000-0000-0000-00000000000c') returning id as vaga_a \gset
+insert into vagas (empresa_id, cliente_id, titulo) values (:'empresa_a', :'cli', 'Analista Financeiro') returning id as vaga_a \gset
+-- Gestor ainda não é membro: não pode ser atribuído
+do $$ begin
+  update vagas set gestor_id = '00000000-0000-0000-0000-00000000000c' where titulo = 'Analista Financeiro';
+  raise exception 'FALHA aceitou gestor de fora';
+exception when check_violation then raise notice 'OK gestor precisa ser membro'; end $$;
 insert into vagas (empresa_id, titulo) values (:'empresa_a', 'Vaga sem gestor') returning id as vaga_a2 \gset
 select count(*) = 7 as etapas_copiadas from etapas_vaga where vaga_id = :'vaga_a' \gset
 \if :etapas_copiadas \echo OK etapas copiadas para a vaga \else \echo FALHA etapas \quit \endif
@@ -76,15 +81,23 @@ do $$ begin
   raise exception 'FALHA cruzou empresas';
 exception when foreign_key_violation then raise notice 'OK chave composta impede cruzar empresas'; end $$;
 
--- Gestor aceita convite e vê só a vaga dele, sem notas internas
+-- Gestor aceita convite; Ana o coloca como gestor da vaga
 select pg_temp.como('00000000-0000-0000-0000-00000000000c');
 select public.aceitar_convite(:'tok_g');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update vagas set gestor_id = '00000000-0000-0000-0000-00000000000c' where id = :'vaga_a';
+reset role;
+-- Gestor vê só a vaga dele, sem notas internas
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
 select (select count(*) from vagas) = 1 and (select count(*) from candidaturas) = 1 and (select count(*) from notas) = 0
   and (select count(*) from eventos where entidade = 'nota') = 0 and (select count(*) from mensagens) = 0 as gestor_ok \gset
 \if :gestor_ok \echo OK gestor vê só a vaga dele e não vê notas \else \echo FALHA gestor \quit \endif
 insert into feedbacks (empresa_id, candidatura_id, autor_id, recomendacao, texto, visibilidade)
   values (:'empresa_a', :'ctura', auth.uid(), 'avancar', 'Gostei', 'compartilhada');
 \echo OK gestor registra feedback
+select (select count(*) from clientes) = 1 and (select count(*) from eventos where entidade = 'vaga') >= 1 as gestor_cli \gset
+\if :gestor_cli \echo OK gestor vê o cliente e o histórico da vaga dele \else \echo FALHA gestor cliente/histórico \quit \endif
 do $$ begin
   update vagas set titulo = 'hack';
   if found then raise exception 'FALHA gestor editou vaga'; end if;
@@ -100,6 +113,29 @@ select count(*) = 2 as rita_ve from vagas \gset
 update membros set papel = 'admin' where usuario_id = auth.uid();
 select papel = 'recrutador' as nao_virou_admin from membros where usuario_id = auth.uid() \gset
 \if :nao_virou_admin \echo OK recrutadora não se promove \else \echo FALHA promoção \quit \endif
+reset role;
+
+-- Entrega 2: clientes, vagas e etapas
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  insert into clientes (empresa_id, nome) select empresa_id, ' cliente x ' from clientes limit 1;
+  raise exception 'FALHA cliente duplicado';
+exception when unique_violation then raise notice 'OK nome de cliente não se repete'; end $$;
+do $$ begin
+  update vagas set responsavel_id = '00000000-0000-0000-0000-00000000000c' where titulo = 'Vaga sem gestor';
+  raise exception 'FALHA gestor como responsável';
+exception when check_violation then raise notice 'OK responsável precisa ser recrutadora ou admin'; end $$;
+update vagas set status = 'encerrada' where id = :'vaga_a2';
+select encerrada_em is not null as enc from vagas where id = :'vaga_a2' \gset
+\if :enc \echo OK encerrar registra a data \else \echo FALHA encerrada_em \quit \endif
+update vagas set status = 'aberta' where id = :'vaga_a2';
+select encerrada_em is null and (select count(*) from eventos where vaga_id = :'vaga_a2' and acao = 'status_alterado') = 2 as reab from vagas where id = :'vaga_a2' \gset
+\if :reab \echo OK reabrir limpa a data e o histórico guarda as mudanças \else \echo FALHA reabrir \quit \endif
+select set_config('t.va', :'vaga_a', false);
+do $$ begin
+  delete from etapas_vaga where id = (select etapa_id from candidaturas where vaga_id = current_setting('t.va')::uuid limit 1);
+  raise exception 'FALHA apagou etapa com candidatos';
+exception when foreign_key_violation then raise notice 'OK etapa com candidatos não é removida'; end $$;
 reset role;
 
 -- Último admin protegido

@@ -5,13 +5,20 @@ import type { Estado } from "@/actions/auth";
 import { Campo, Cartao, Entrada, Selecao } from "@/components/ui";
 import { BotaoEnviar } from "@/components/app/BotaoEnviar";
 
-export function FormEmpresa({ nome, retencao }: { nome: string; retencao: number }) {
+export function FormEmpresa({ nome, retencao, consultoria }: { nome: string; retencao: number; consultoria: boolean }) {
   const [estado, acao] = useActionState<Estado, FormData>(salvarEmpresa, {});
   return (
     <form action={acao} className="grid gap-5 lg:grid-cols-2">
       <Cartao className="grid gap-4 p-6">
         <h2 className="text-[17px] font-bold">Empresa</h2>
         <Campo rotulo="Nome da empresa" obrigatorio><Entrada name="nome" defaultValue={nome} required /></Campo>
+        <label className="flex items-start gap-3 rounded-lg border border-linha p-3.5">
+          <input type="checkbox" name="modo_consultoria" defaultChecked={consultoria} className="mt-0.5 h-5 w-5 accent-[var(--color-pri)]" />
+          <span>
+            <span className="block font-semibold">Recrutamos para clientes</span>
+            <span className="block text-[13px] text-suave">Ative se vocês são uma consultoria: as vagas ficam organizadas por cliente e o menu mostra Clientes.</span>
+          </span>
+        </label>
       </Cartao>
       <Cartao className="grid gap-4 p-6">
         <div>
