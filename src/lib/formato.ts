@@ -60,3 +60,34 @@ export function dataHora(iso: string) {
 export function plural(n: number, um: string, varios: string) {
   return `${n} ${n === 1 ? um : varios}`;
 }
+
+export const STATUS_CANDIDATURA = {
+  ativa: { nome: "Em processo", tom: "pri" },
+  contratada: { nome: "Contratada(o)", tom: "ok" },
+  reprovada: { nome: "Não seguiu", tom: "neutro" },
+  desistiu: { nome: "Desistiu", tom: "neutro" },
+} as const;
+export type StatusCandidatura = keyof typeof STATUS_CANDIDATURA;
+
+export const RECOMENDACAO = {
+  avancar: { nome: "Avançar", tom: "ok" },
+  seguir_avaliando: { nome: "Seguir avaliando", tom: "atencao" },
+  nao_avancar: { nome: "Não avançar", tom: "atraso" },
+} as const;
+
+export const BASE_LEGAL = {
+  consentimento: "Consentimento (a pessoa se candidatou ou autorizou)",
+  legitimo_interesse: "Legítimo interesse (ex.: indicação, busca ativa)",
+  execucao_contrato: "Procedimentos preliminares de contrato",
+} as const;
+
+export const ORIGENS = ["manual", "indicacao", "linkedin", "site", "importacao", "outro"] as const;
+export const ORIGEM: Record<string, string> = {
+  manual: "Cadastro manual", indicacao: "Indicação", linkedin: "LinkedIn", site: "Site / formulário", importacao: "Importação", outro: "Outra origem",
+};
+
+/** Dias que o candidato está na etapa atual e se passou do prazo de retorno dela. */
+export function situacaoEtapa(desde: string, prazo: number) {
+  const dias = diasDesde(desde);
+  return { dias, atrasado: dias > prazo, perto: dias === prazo };
+}

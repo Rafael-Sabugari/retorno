@@ -138,6 +138,43 @@ do $$ begin
 exception when foreign_key_violation then raise notice 'OK etapa com candidatos não é removida'; end $$;
 reset role;
 
+-- Entrega 3: candidatos e importação
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+select public.importar_candidatos(:'vaga_a', '[{"nome":"Lia","email":"LIA@x.com"},{"nome":"Lia de novo","email":"lia@x.com"},{"nome":"Marina","email":"marina@x.com"},{"nome":"","email":"a@b.com"},{"nome":"Sem email"},{"nome":"Ruim","email":"nao-e-email"}]'::jsonb) as imp \gset
+select (:'imp'::jsonb->>'criados')::int = 2 and (:'imp'::jsonb->>'existentes')::int = 2 and (:'imp'::jsonb->>'vinculados')::int = 2
+  and (:'imp'::jsonb->>'ja_na_vaga')::int = 2 and (:'imp'::jsonb->>'invalidos')::int = 2 as imp_ok \gset
+\if :imp_ok \echo OK importação cria, reaproveita por e-mail e não duplica \else \echo FALHA importação :imp \quit \endif
+select count(*) = 2 as consent from consentimentos \gset
+\if :consent \echo OK consentimento registrado para novos \else \echo FALHA consentimento \quit \endif
+do $$ begin
+  insert into candidatos (empresa_id, nome, email) select empresa_id, 'Dup', 'Lia@X.com' from vagas limit 1;
+  raise exception 'FALHA e-mail duplicado';
+exception when unique_violation then raise notice 'OK e-mail de candidato não se repete'; end $$;
+-- mover para a etapa de contratação muda o status
+update candidaturas set etapa_id = (select id from etapas_vaga where vaga_id = :'vaga_a' and tipo = 'contratado')
+  where vaga_id = :'vaga_a' and candidato_id = (select id from candidatos where email = 'lia@x.com');
+select status = 'contratada' as contr from candidaturas where vaga_id = :'vaga_a' and candidato_id = (select id from candidatos where email = 'lia@x.com') \gset
+\if :contr \echo OK etapa de contratação marca como contratada \else \echo FALHA status contratada \quit \endif
+update candidaturas set etapa_id = (select id from etapas_vaga where vaga_id = :'vaga_a' order by ordem limit 1)
+  where vaga_id = :'vaga_a' and candidato_id = (select id from candidatos where email = 'lia@x.com');
+select status = 'ativa' and (select count(*) from eventos e where e.candidatura_id = c.id and e.acao = 'status_alterado') = 2 as volta from candidaturas c
+  where vaga_id = :'vaga_a' and candidato_id = (select id from candidatos where email = 'lia@x.com') \gset
+\if :volta \echo OK voltar para etapa ativa reativa e registra no histórico \else \echo FALHA reativar \quit \endif
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform public.importar_candidatos((select id from vagas limit 1), '[{"nome":"x"}]'::jsonb);
+  raise exception 'FALHA gestor importou';
+exception when insufficient_privilege then raise notice 'OK gestor não importa candidatos'; end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select set_config('t.va', :'vaga_a', false);
+do $$ begin
+  perform public.importar_candidatos(current_setting('t.va')::uuid, '[{"nome":"x"}]'::jsonb);
+  raise exception 'FALHA outra empresa importou';
+exception when insufficient_privilege then raise notice 'OK outra empresa não importa na vaga'; end $$;
+reset role;
+
 -- Último admin protegido
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 do $$ begin

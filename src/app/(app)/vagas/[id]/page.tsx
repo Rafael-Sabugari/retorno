@@ -6,7 +6,8 @@ import { pessoasDaEmpresa } from "@/lib/dados";
 import { salvarEtapasVaga } from "@/actions/vagas";
 import { Aviso, Cartao, Etiqueta } from "@/components/ui";
 import { EditorEtapas, type Etapa } from "@/components/app/EditorEtapas";
-import { dataCurta, dataHora, faixaSalarial, haQuantoTempo, MODELO_TRABALHO, PRIORIDADE, STATUS_VAGA, type StatusVaga } from "@/lib/formato";
+import { dataCurta, dataHora, faixaSalarial, haQuantoTempo, MODELO_TRABALHO, PRIORIDADE, situacaoEtapa, STATUS_CANDIDATURA, STATUS_VAGA, type StatusCandidatura, type StatusVaga } from "@/lib/formato";
+import { MoverEtapa } from "@/components/app/MoverEtapa";
 import { AcoesStatus } from "./AcoesStatus";
 
 export async function generateMetadata({ params }: PageProps<"/vagas/[id]">): Promise<Metadata> {
@@ -33,16 +34,18 @@ export default async function Vaga({ params, searchParams }: PageProps<"/vagas/[
     .eq("id", id).eq("empresa_id", s.atual.empresa_id).maybeSingle();
   if (!v) notFound();
 
-  const [{ data: etapas }, { data: porEtapa }, { data: eventos }, pessoas] = await Promise.all([
+  const [{ data: etapas }, { data: cands }, { data: eventos }, pessoas] = await Promise.all([
     s.supabase.from("etapas_vaga").select("id, nome, tipo, prazo_retorno_dias").eq("vaga_id", id).order("ordem"),
-    s.supabase.from("candidaturas").select("etapa_id").eq("vaga_id", id),
+    s.supabase.from("candidaturas").select("id, etapa_id, etapa_desde, status, candidatos(nome)").eq("vaga_id", id).order("etapa_desde"),
     s.supabase.from("eventos").select("id, acao, dados, ator_id, criado_em").eq("vaga_id", id).eq("entidade", "vaga").order("criado_em", { ascending: false }).limit(20),
     pessoasDaEmpresa(),
   ]);
   const nome = new Map(pessoas.map((x) => [x.id, x.nome]));
   const contagem: Record<string, number> = {};
-  for (const c of porEtapa ?? []) if (c.etapa_id) contagem[c.etapa_id] = (contagem[c.etapa_id] ?? 0) + 1;
-  const total = porEtapa?.length ?? 0;
+  for (const c of cands ?? []) if (c.etapa_id) contagem[c.etapa_id] = (contagem[c.etapa_id] ?? 0) + 1;
+  const total = cands?.length ?? 0;
+  const prazoDe = new Map((etapas ?? []).map((e) => [e.id, e]));
+  const atrasados = (cands ?? []).filter((c) => { const e = c.etapa_id && prazoDe.get(c.etapa_id); return e && e.tipo === "ativo" && situacaoEtapa(c.etapa_desde, e.prazo_retorno_dias).atrasado; }).length;
   const cliente = v.clientes as unknown as { id: string; nome: string } | null;
   const st = STATUS_VAGA[v.status as StatusVaga];
   const salario = faixaSalarial(v.salario_min, v.salario_max);
@@ -89,23 +92,50 @@ export default async function Vaga({ params, searchParams }: PageProps<"/vagas/[
           <div className="grid content-start gap-4">
             <Cartao>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-linha px-6 py-4">
-                <h2 className="text-[17px] font-bold">Funil</h2>
-                <span className="text-[13px] text-suave">{total === 0 ? "Nenhum candidato ainda" : `${total} no total`}</span>
+                <div>
+                  <h2 className="text-[17px] font-bold">Candidatos</h2>
+                  <p className="text-[13px] text-suave">{total === 0 ? "Nenhum candidato ainda" : `${total} no total${atrasados ? ` · ${atrasados} passaram do prazo de retorno da etapa` : ""}`}</p>
+                </div>
+                {equipe && v.status !== "arquivada" && (
+                  <div className="flex flex-wrap gap-2">
+                    <Link href={`/vagas/${id}/importar`} className="inline-flex min-h-10 items-center rounded-lg border border-linha bg-cartao px-3 text-[13.5px] font-semibold hover:bg-claro">Importar planilha</Link>
+                    <Link href={`/vagas/${id}/candidatos/novo`} className="inline-flex min-h-10 items-center rounded-lg border border-pri bg-pri px-3 text-[13.5px] font-semibold text-white hover:bg-pri-escuro">+ Adicionar candidato</Link>
+                  </div>
+                )}
               </div>
-              <ol className="grid grid-cols-2 gap-px bg-linha sm:grid-cols-3 xl:grid-cols-4">
-                {(etapas ?? []).map((e) => (
-                  <li key={e.id} className="bg-cartao px-4 py-3.5">
-                    <div className="truncate text-[12.5px] font-semibold text-suave">{e.nome}</div>
-                    <div className="mt-0.5 text-[22px] font-bold">{contagem[e.id] ?? 0}</div>
-                    <div className="text-[11.5px] text-suave">retorno em até {e.prazo_retorno_dias}d</div>
-                  </li>
-                ))}
-              </ol>
-              {total === 0 && (
-                <p className="border-t border-linha px-6 py-4 text-[13px] text-suave">
-                  O cadastro de candidatos nesta vaga é a próxima parte a ser liberada no Retorno.
-                </p>
-              )}
+              <div className="overflow-x-auto">
+                <ol className="flex min-w-max gap-3 p-4" aria-label="Etapas da vaga">
+                  {(etapas ?? []).map((e) => {
+                    const lista = (cands ?? []).filter((c) => c.etapa_id === e.id);
+                    return (
+                      <li key={e.id} className="w-[250px] shrink-0 rounded-lg bg-claro p-2.5">
+                        <div className="mb-2 flex items-baseline justify-between gap-2 px-1">
+                          <h3 className="truncate text-[13px] font-bold">{e.nome}</h3>
+                          <span className="text-[12px] font-semibold text-suave">{lista.length}</span>
+                        </div>
+                        {e.tipo === "ativo" && <div className="mb-2 px-1 text-[11.5px] text-suave">Retorno em até {e.prazo_retorno_dias} dia{e.prazo_retorno_dias === 1 ? "" : "s"}</div>}
+                        <ul className="grid gap-2">
+                          {lista.length === 0 && <li className="rounded-md border border-dashed border-linha px-3 py-4 text-center text-[12px] text-suave">Vazio</li>}
+                          {lista.map((c) => {
+                            const cand = c.candidatos as unknown as { nome: string } | null;
+                            const sit = situacaoEtapa(c.etapa_desde, e.prazo_retorno_dias);
+                            const alerta = e.tipo === "ativo" && sit.atrasado;
+                            return (
+                              <li key={c.id} className={`rounded-md border bg-cartao p-2.5 shadow-[0_1px_2px_rgba(16,24,40,.05)] ${alerta ? "border-atraso/40" : "border-linha"}`}>
+                                <Link href={`/candidaturas/${c.id}`} className="block truncate text-[13.5px] font-semibold hover:text-pri">{cand?.nome ?? "Candidato"}</Link>
+                                <div className={`mb-1.5 text-[11.5px] ${alerta ? "font-semibold text-atraso" : "text-suave"}`}>
+                                  {e.tipo !== "ativo" ? STATUS_CANDIDATURA[c.status as StatusCandidatura]?.nome : sit.dias === 0 ? "Entrou hoje" : `${sit.dias} dia${sit.dias === 1 ? "" : "s"} nesta etapa${alerta ? " · prazo vencido" : ""}`}
+                                </div>
+                                {equipe && <MoverEtapa compacto id={c.id} atual={c.etapa_id} etapas={etapas ?? []} nome={cand?.nome ?? "candidato"} />}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
             </Cartao>
 
             {(v.descricao || (v.criterios as string[]).length > 0) && (

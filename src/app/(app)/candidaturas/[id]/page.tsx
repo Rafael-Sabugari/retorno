@@ -1,0 +1,181 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { sessao } from "@/lib/sessao";
+import { pessoasDaEmpresa } from "@/lib/dados";
+import { Aviso, Cartao, Etiqueta } from "@/components/ui";
+import { MoverEtapa } from "@/components/app/MoverEtapa";
+import { dataHora, haQuantoTempo, ORIGEM, RECOMENDACAO, situacaoEtapa, STATUS_CANDIDATURA, type StatusCandidatura } from "@/lib/formato";
+import { AcoesCandidatura, FormFeedback, FormNota } from "./Componentes";
+
+export const metadata: Metadata = { title: "Candidato na vaga" };
+
+type Evento = { id: number; acao: string; entidade: string; dados: Record<string, string | null>; ator_id: string | null; criado_em: string };
+
+function descrever(e: Evento) {
+  const d = e.dados;
+  switch (e.acao) {
+    case "criada": return d.etapa_nome ? `Entrou na vaga, na etapa ${d.etapa_nome}` : "Entrou na vaga";
+    case "etapa_alterada": return `Mudou de etapa: ${d.de_nome ?? "—"} → ${d.para_nome ?? "—"}`;
+    case "status_alterado": return `Situação: ${STATUS_CANDIDATURA[d.de as StatusCandidatura]?.nome ?? d.de} → ${STATUS_CANDIDATURA[d.para as StatusCandidatura]?.nome ?? d.para}${d.motivo ? ` (${d.motivo})` : ""}`;
+    case "nota_adicionada": return "Nota interna adicionada";
+    case "feedback_registrado": return "Feedback registrado";
+    case "entrevista_agendada": return "Entrevista agendada";
+    default: return e.acao.replace(/_/g, " ");
+  }
+}
+
+export default async function Candidatura({ params, searchParams }: PageProps<"/candidaturas/[id]">) {
+  const s = await sessao();
+  const { id } = await params;
+  const p = await searchParams;
+  const equipe = s.atual.papel !== "gestor";
+  const { data: c } = await s.supabase
+    .from("candidaturas")
+    .select("id, vaga_id, etapa_id, etapa_desde, status, motivo_saida, criado_em, candidatos(id, nome, email, telefone, linkedin, cidade, origem), vagas(id, titulo, criterios, status)")
+    .eq("id", id).eq("empresa_id", s.atual.empresa_id).maybeSingle();
+  if (!c) notFound();
+  const cand = c.candidatos as unknown as { id: string; nome: string; email: string | null; telefone: string | null; linkedin: string | null; cidade: string | null; origem: string };
+  const vaga = c.vagas as unknown as { id: string; titulo: string; criterios: string[]; status: string };
+
+  const [{ data: etapas }, { data: feedbacks }, { data: notas }, { data: eventos }, { data: outras }, pessoas] = await Promise.all([
+    s.supabase.from("etapas_vaga").select("id, nome, tipo, prazo_retorno_dias").eq("vaga_id", c.vaga_id).order("ordem"),
+    s.supabase.from("feedbacks").select("id, autor_id, recomendacao, texto, visibilidade, criado_em").eq("candidatura_id", id).order("criado_em", { ascending: false }),
+    equipe ? s.supabase.from("notas").select("id, autor_id, texto, criado_em").eq("candidatura_id", id).order("criado_em", { ascending: false }) : Promise.resolve({ data: [] as { id: string; autor_id: string | null; texto: string; criado_em: string }[] }),
+    s.supabase.from("eventos").select("id, acao, entidade, dados, ator_id, criado_em").eq("candidatura_id", id).order("criado_em", { ascending: false }).limit(50),
+    equipe ? s.supabase.from("candidaturas").select("id, status, vagas(titulo)").eq("candidato_id", cand.id).neq("id", id) : Promise.resolve({ data: [] }),
+    pessoasDaEmpresa(),
+  ]);
+  const nome = new Map(pessoas.map((x) => [x.id, x.nome]));
+  const etapa = (etapas ?? []).find((e) => e.id === c.etapa_id);
+  const sit = etapa ? situacaoEtapa(c.etapa_desde, etapa.prazo_retorno_dias) : null;
+  const st = STATUS_CANDIDATURA[c.status as StatusCandidatura];
+  const linkedin = cand.linkedin ? (cand.linkedin.startsWith("http") ? cand.linkedin : `https://${cand.linkedin}`) : null;
+
+  return (
+    <>
+      <nav aria-label="Trilha" className="mb-3 text-[13px] text-suave">
+        <Link href={`/vagas/${vaga.id}`} className="hover:text-tinta">{vaga.titulo}</Link>
+      </nav>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-pri-claro text-[18px] font-bold text-pri">{cand.nome.split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase()}</span>
+          <div className="min-w-0">
+            <h1 className="text-[24px] font-bold tracking-[-0.02em]">{cand.nome}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[13.5px] text-suave">
+              <Etiqueta tom={st.tom}>{st.nome}</Etiqueta>
+              {etapa && <span>Etapa: <strong className="text-tinta">{etapa.nome}</strong></span>}
+              {etapa?.tipo === "ativo" && sit && <span className={sit.atrasado ? "font-semibold text-atraso" : ""}>· há {sit.dias} dia{sit.dias === 1 ? "" : "s"} (prazo: {etapa.prazo_retorno_dias})</span>}
+            </div>
+          </div>
+        </div>
+        {equipe && <Link href={`/candidatos/${cand.id}`} className="inline-flex min-h-10 items-center rounded-lg border border-linha bg-cartao px-4 text-[13.5px] font-semibold hover:bg-claro">Perfil completo</Link>}
+      </div>
+
+      <div className="grid gap-4">
+        {p.novo === "1" && <Aviso tom="ok">{cand.nome} foi adicionado(a) à vaga.</Aviso>}
+        {p.novo === "existente" && <Aviso tom="pri">Já havia um candidato com esse e-mail no banco de talentos. Reaproveitamos o cadastro e o adicionamos a esta vaga.</Aviso>}
+        {etapa?.tipo === "ativo" && sit?.atrasado && (
+          <Aviso>{cand.nome.split(" ")[0]} está há {sit.dias} dias em {etapa.nome}, acima do prazo de retorno de {etapa.prazo_retorno_dias} dias. Dê um retorno ou mova de etapa.</Aviso>
+        )}
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
+          <div className="grid content-start gap-4">
+            {equipe && (
+              <Cartao className="grid gap-4 p-5 sm:grid-cols-2">
+                <div>
+                  <h2 className="mb-2 text-[15px] font-bold">Etapa</h2>
+                  <MoverEtapa id={c.id} atual={c.etapa_id} etapas={etapas ?? []} nome={cand.nome} />
+                </div>
+                <div>
+                  <h2 className="mb-2 text-[15px] font-bold">Participação</h2>
+                  <AcoesCandidatura id={c.id} status={c.status} nome={cand.nome} />
+                  {c.motivo_saida && <p className="mt-2 text-[12.5px] text-suave">Motivo registrado: {c.motivo_saida}</p>}
+                </div>
+              </Cartao>
+            )}
+
+            <Cartao>
+              <div className="border-b border-linha px-5 py-4">
+                <h2 className="text-[16px] font-bold">Feedbacks</h2>
+                {vaga.criterios.length > 0 && <p className="mt-0.5 text-[12.5px] text-suave">Critérios da vaga: {vaga.criterios.join(" · ")}</p>}
+              </div>
+              <div className="grid gap-4 p-5">
+                {(feedbacks ?? []).length === 0 && <p className="text-[13px] text-suave">Nenhum feedback ainda.</p>}
+                {(feedbacks ?? []).map((f) => {
+                  const r = RECOMENDACAO[f.recomendacao as keyof typeof RECOMENDACAO];
+                  return (
+                    <article key={f.id} className="rounded-lg border border-linha p-3.5">
+                      <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-suave">
+                        <Etiqueta tom={r.tom}>{r.nome}</Etiqueta>
+                        <span>{f.autor_id ? nome.get(f.autor_id) ?? "—" : "—"} · {dataHora(f.criado_em)}</span>
+                        {f.visibilidade === "interna" && <Etiqueta>Só equipe</Etiqueta>}
+                      </div>
+                      {f.texto && <p className="mt-2 whitespace-pre-line text-[14px]">{f.texto}</p>}
+                    </article>
+                  );
+                })}
+                <details className="rounded-lg bg-claro p-4" open={(feedbacks ?? []).length === 0 && !equipe}>
+                  <summary className="cursor-pointer text-[13.5px] font-semibold text-pri">Registrar feedback</summary>
+                  <div className="mt-3"><FormFeedback id={c.id} gestor={!equipe} /></div>
+                </details>
+              </div>
+            </Cartao>
+
+            {equipe && (
+              <Cartao>
+                <div className="border-b border-linha px-5 py-4">
+                  <h2 className="text-[16px] font-bold">Notas internas</h2>
+                  <p className="mt-0.5 text-[12.5px] text-suave">Só a equipe de recrutamento vê. Gestores e candidatos nunca veem.</p>
+                </div>
+                <div className="grid gap-3 p-5">
+                  <FormNota id={c.id} />
+                  {(notas ?? []).map((n) => (
+                    <article key={n.id} className="border-l-2 border-pri/30 pl-3">
+                      <p className="whitespace-pre-line text-[14px]">{n.texto}</p>
+                      <div className="mt-0.5 text-[12px] text-suave">{n.autor_id ? nome.get(n.autor_id) ?? "—" : "—"} · {dataHora(n.criado_em)}</div>
+                    </article>
+                  ))}
+                </div>
+              </Cartao>
+            )}
+          </div>
+
+          <div className="grid content-start gap-4">
+            <Cartao className="p-5">
+              <h2 className="mb-3 text-[15px] font-bold">Contato</h2>
+              <dl className="grid gap-2.5 text-[14px]">
+                {cand.email && <div><dt className="sr-only">E-mail</dt><dd><a className="text-pri underline-offset-4 hover:underline" href={`mailto:${cand.email}`}>{cand.email}</a></dd></div>}
+                {cand.telefone && <div><dt className="sr-only">Telefone</dt><dd>{cand.telefone}</dd></div>}
+                {linkedin && <div><dt className="sr-only">LinkedIn</dt><dd><a className="text-pri underline-offset-4 hover:underline" href={linkedin} target="_blank" rel="noopener noreferrer">Perfil no LinkedIn</a></dd></div>}
+                {cand.cidade && <div><dt className="sr-only">Cidade</dt><dd>{cand.cidade}</dd></div>}
+                <div className="text-[12.5px] text-suave">{ORIGEM[cand.origem] ?? cand.origem} · na vaga {haQuantoTempo(c.criado_em)}</div>
+              </dl>
+            </Cartao>
+            {equipe && (outras ?? []).length > 0 && (
+              <Cartao className="p-5">
+                <h2 className="mb-2 text-[15px] font-bold">Outras vagas</h2>
+                <ul className="grid gap-1.5 text-[13.5px]">
+                  {(outras ?? []).map((o) => (
+                    <li key={o.id}><Link href={`/candidaturas/${o.id}`} className="hover:text-pri">{(o.vagas as unknown as { titulo: string })?.titulo}</Link> <span className="text-suave">· {STATUS_CANDIDATURA[o.status as StatusCandidatura]?.nome}</span></li>
+                  ))}
+                </ul>
+              </Cartao>
+            )}
+            <Cartao className="p-5">
+              <h2 className="mb-3 text-[15px] font-bold">Histórico</h2>
+              <ol className="grid gap-3">
+                {((eventos ?? []) as Evento[]).map((e) => (
+                  <li key={e.id} className="border-l-2 border-linha pl-3">
+                    <div className="text-[13.5px]">{descrever(e)}</div>
+                    <div className="text-[12px] text-suave">{dataHora(e.criado_em)}{e.ator_id && ` · ${nome.get(e.ator_id) ?? "alguém"}`}</div>
+                  </li>
+                ))}
+              </ol>
+            </Cartao>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

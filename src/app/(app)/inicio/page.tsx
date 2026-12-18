@@ -52,7 +52,7 @@ export default async function Inicio({ searchParams }: PageProps<"/inicio">) {
         </Cartao>
         <Cartao className="px-6 py-5">
           <h2 className="text-[15px] font-bold">O que vem a seguir</h2>
-          <p className="mt-1 text-[13.5px] text-suave">Candidatos, prazos de retorno combinados com cada candidato e a fila de pendências estão sendo construídos e vão aparecer no menu assim que estiverem funcionando.</p>
+          <p className="mt-1 text-[13.5px] text-suave">Prazos de retorno combinados com cada candidato, mensagens e a fila de pendências estão sendo construídos e vão aparecer no menu assim que estiverem funcionando.</p>
         </Cartao>
       </div>
     </>
