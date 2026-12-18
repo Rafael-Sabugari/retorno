@@ -155,3 +155,14 @@ export async function salvarCandidato(_: Estado, form: FormData): Promise<Estado
   revalidatePath(`/candidatos/${id}`);
   return { ok: "Dados atualizados." };
 }
+
+export async function anonimizarCandidato(_: Estado, form: FormData): Promise<Estado> {
+  const s = await exigirPapel("admin");
+  const d = z.object({ id: z.string().uuid(), confirmacao: z.string(), motivo: z.string().trim().max(500).default("") }).safeParse(Object.fromEntries(form));
+  if (!d.success) return { erro: "Dados inválidos." };
+  if (d.data.confirmacao.trim().toUpperCase() !== "ANONIMIZAR") return { erro: "Digite ANONIMIZAR para confirmar." };
+  const { error } = await s.supabase.rpc("anonimizar_candidato", { p_candidato: d.data.id, p_motivo: d.data.motivo });
+  if (error) return { erro: /so_admin/.test(error.message) ? "Só administradores podem anonimizar." : "Não foi possível anonimizar." };
+  revalidatePath("/candidatos");
+  redirect("/candidatos?anonimizado=1");
+}

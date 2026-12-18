@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Marca } from "./Marca";
 
 type Item = { href: string; rotulo: string; icone: ReactNode };
@@ -37,6 +37,12 @@ export function Lateral({ plano, papel, consultoria }: { plano: string; papel: "
   const [abertoEm, setAbertoEm] = useState<string | null>(null);
   const aberta = abertoEm === caminho;
   const setAberta = (v: boolean) => setAbertoEm(v ? caminho : null);
+  useEffect(() => {
+    if (!aberta) return;
+    const fechar = (e: KeyboardEvent) => { if (e.key === "Escape") setAbertoEm(null); };
+    window.addEventListener("keydown", fechar);
+    return () => window.removeEventListener("keydown", fechar);
+  }, [aberta]);
 
   const link = (i: Item) => {
     const ativo = caminho === i.href || caminho.startsWith(i.href + "/");
@@ -50,12 +56,15 @@ export function Lateral({ plano, papel, consultoria }: { plano: string; papel: "
 
   return (
     <>
-      <button onClick={() => setAberta(true)} aria-label="Abrir menu" className="fixed left-3 top-3 z-30 grid h-10 w-10 place-items-center rounded-lg border border-linha bg-cartao lg:hidden">
+      <button onClick={() => setAberta(true)} aria-label="Abrir menu" aria-expanded={aberta} aria-controls="menu-lateral" className="fixed left-3 top-3 z-30 grid h-10 w-10 place-items-center rounded-lg border border-linha bg-cartao lg:hidden">
         <Svg><path d="M4 7h16M4 12h16M4 17h16" /></Svg>
       </button>
       {aberta && <div className="fixed inset-0 z-30 bg-lateral/50 lg:hidden" onClick={() => setAberta(false)} />}
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-[240px] flex-col bg-lateral px-3 py-5 transition-transform lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${aberta ? "translate-x-0" : "-translate-x-full"}`}>
-        <div className="mb-7 px-3"><Marca compacta /></div>
+      <aside id="menu-lateral" className={`fixed inset-y-0 left-0 z-40 flex w-[240px] flex-col bg-lateral px-3 py-5 transition-transform lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${aberta ? "translate-x-0" : "-translate-x-full"}`}>
+        <div className="mb-7 flex items-center justify-between px-3">
+          <Marca compacta />
+          <button onClick={() => setAberta(false)} aria-label="Fechar menu" className="grid h-9 w-9 place-items-center rounded-lg text-[#c3cbe0] hover:bg-white/10 lg:hidden">✕</button>
+        </div>
         <nav aria-label="Principal" className="grid gap-1">{PRINCIPAL.map(link)}</nav>
         <div className="mt-auto grid gap-3">
           {RODAPE.length > 0 && <nav aria-label="Conta" className="grid gap-1">{RODAPE.map(link)}</nav>}

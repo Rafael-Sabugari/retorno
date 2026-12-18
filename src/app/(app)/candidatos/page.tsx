@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirPapel } from "@/lib/sessao";
-import { CabecalhoPagina, Cartao, Etiqueta } from "@/components/ui";
+import { Aviso, CabecalhoPagina, Cartao, Etiqueta } from "@/components/ui";
 import { ORIGEM, STATUS_CANDIDATURA, type StatusCandidatura } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Candidatos" };
@@ -24,6 +24,7 @@ export default async function Candidatos({ searchParams }: PageProps<"/candidato
   return (
     <>
       <CabecalhoPagina titulo="Candidatos" descricao="Banco de talentos da empresa: todas as pessoas que já passaram por alguma vaga." />
+      {p.anonimizado && <div className="mb-4"><Aviso tom="ok">Dados anonimizados. O pedido ficou registrado.</Aviso></div>}
       <form action="/candidatos" className="mb-4 flex flex-wrap gap-2">
         <input name="q" defaultValue={busca} placeholder="Buscar por nome ou e-mail" aria-label="Buscar candidatos"
           className="min-h-10 min-w-0 flex-1 rounded-lg border border-linha bg-cartao px-3 text-[14px] focus:border-pri focus:outline-none sm:max-w-sm" />

@@ -258,6 +258,27 @@ select count(*) = 0 as bp from pendencias \gset
 \if :bp \echo OK pendências isoladas por empresa \else \echo FALHA isolamento pendências \quit \endif
 reset role;
 
+-- Entrega 7: LGPD
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+select set_config('t.cand', :'cand', false);
+do $$ begin
+  perform public.anonimizar_candidato(current_setting('t.cand')::uuid);
+  raise exception 'FALHA recrutadora anonimizou';
+exception when insufficient_privilege then raise notice 'OK só admin anonimiza'; end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select public.anonimizar_candidato(:'cand', 'Pedido do titular');
+select nome = 'Candidato anonimizado' and email is null and anonimizado_em is not null as anon from candidatos where id = :'cand' \gset
+\if :anon \echo OK dados pessoais apagados \else \echo FALHA anonimizar \quit \endif
+select not exists (select 1 from mensagens m join candidaturas c on c.id = m.candidatura_id where c.candidato_id = :'cand' and m.texto not like '[conteúdo removido%')
+  and not exists (select 1 from notas n join candidaturas c on c.id = n.candidatura_id where c.candidato_id = :'cand' and n.texto not like '[conteúdo removido%')
+  and (select count(*) from solicitacoes_titular where candidato_id = :'cand') = 1 as anon2 \gset
+\if :anon2 \echo OK mensagens e notas limpas, pedido registrado \else \echo FALHA limpeza \quit \endif
+-- o e-mail fica livre para um novo cadastro
+insert into candidatos (empresa_id, nome, email) values (:'empresa_a', 'Marina Nova', 'marina@x.com');
+\echo OK e-mail liberado após anonimizar
+reset role;
+
 -- Último admin protegido
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 do $$ begin

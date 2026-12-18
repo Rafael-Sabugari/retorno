@@ -5,6 +5,7 @@ import { exigirPapel } from "@/lib/sessao";
 import { Cartao, Etiqueta } from "@/components/ui";
 import { BASE_LEGAL, dataCurta, ORIGEM, STATUS_CANDIDATURA, type StatusCandidatura } from "@/lib/formato";
 import { FormDados } from "./FormDados";
+import { Anonimizar } from "./Anonimizar";
 
 export const metadata: Metadata = { title: "Candidato" };
 
@@ -50,7 +51,7 @@ export default async function Candidato({ params }: PageProps<"/candidatos/[id]"
             <FormDados c={c} />
           </Cartao>
         </div>
-        <Cartao className="content-start p-5">
+        <Cartao className="self-start p-5">
           <h2 className="text-[15px] font-bold">Privacidade (LGPD)</h2>
           <p className="mt-0.5 text-[12.5px] text-suave">Base legal registrada para tratar os dados desta pessoa.</p>
           <ul className="mt-3 grid gap-2 text-[13.5px]">
@@ -62,6 +63,11 @@ export default async function Candidato({ params }: PageProps<"/candidatos/[id]"
               </li>
             ))}
           </ul>
+          <div className="mt-4 grid gap-2 border-t border-linha pt-4">
+            <h3 className="text-[13.5px] font-semibold">Direitos do titular</h3>
+            <a href={`/candidatos/${c.id}/exportar`} className="inline-flex min-h-9 w-fit items-center rounded-lg border border-linha px-3 text-[13px] font-semibold hover:bg-claro">Exportar todos os dados (JSON)</a>
+            {s.atual.papel === "admin" ? <Anonimizar id={c.id} nome={c.nome} /> : <p className="text-[12px] text-suave">Para anonimizar, peça a um administrador.</p>}
+          </div>
         </Cartao>
       </div>
     </>
