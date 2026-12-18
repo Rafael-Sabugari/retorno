@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { PUBLICO } from "@/lib/publico";
 
-const PUBLICAS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/auth", "/acompanhar", "/cliente"];
+const PUBLICAS = ["/entrar", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/auth", "/acompanhar", "/cliente", "/vaga"];
 
 // Cabeçalhos de segurança em todas as respostas (inclusive redirecionamentos).
 const SEGURANCA: Record<string, string> = {

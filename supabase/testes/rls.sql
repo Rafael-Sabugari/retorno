@@ -328,6 +328,37 @@ select count(*) = 0 as iso_m from mensagens \gset
 \if :iso_m \echo OK conversa isolada por empresa \else \echo FALHA isolamento conversa \quit \endif
 reset role;
 
+-- Vaga pública e candidatura pelo formulário
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update vagas set publica = true, slug = 'analista-financeiro-x1' where id = :'vaga_a';
+reset role;
+set role anon;
+select (public.vaga_publica('analista-financeiro-x1')->>'titulo') = 'Analista Financeiro' and public.vaga_publica('analista-financeiro-x1')->>'salario_min' is null as vp \gset
+\if :vp \echo OK página pública mostra a vaga sem salário escondido \else \echo FALHA vaga pública \quit \endif
+select public.candidatar_vaga_publica('analista-financeiro-x1', 'Paula Nova', 'Paula@Y.com', '11 98888-0000', 'linkedin.com/in/paula', 'Campinas', 'Tenho interesse!', 'linkedin', true) as c1 \gset
+select public.candidatar_vaga_publica('analista-financeiro-x1', 'Paula N', 'paula@y.com', '', '', '', '', 'site', true) as c2 \gset
+select :'c1' = 'ok' and :'c2' = 'ja_inscrito' as cand_pub \gset
+\if :cand_pub \echo OK candidatura pública entra uma vez só \else \echo FALHA candidatura pública :c1 :c2 \quit \endif
+do $$ begin
+  perform public.candidatar_vaga_publica('analista-financeiro-x1', 'Sem Aceite', 'x@y.com', '', '', '', '', 'site', false);
+  raise exception 'FALHA aceitou sem consentimento';
+exception when check_violation then raise notice 'OK sem aceite da LGPD não entra'; end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update vagas set status = 'pausada' where id = :'vaga_a';
+reset role;
+set role anon;
+select public.vaga_publica('analista-financeiro-x1') is null as fech \gset
+\if :fech \echo OK vaga pausada sai do ar \else \echo FALHA vaga pausada visível \quit \endif
+reset role;
+select (select origem from candidatos where email = 'paula@y.com') = 'linkedin'
+  and (select count(*) from consentimentos c join candidatos k on k.id = c.candidato_id where k.email = 'paula@y.com') >= 1
+  and (select count(*) from mensagens m join candidaturas ct on ct.id = m.candidatura_id join candidatos k on k.id = ct.candidato_id where k.email = 'paula@y.com' and m.direcao = 'entrada') = 1 as dados_pub \gset
+\if :dados_pub \echo OK origem LinkedIn, consentimento e mensagem registrados \else \echo FALHA dados da candidatura pública \quit \endif
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update vagas set status = 'aberta' where id = :'vaga_a';
+reset role;
+
 -- Entrega 7: LGPD
 select pg_temp.como('00000000-0000-0000-0000-00000000000d');
 select set_config('t.cand', :'cand', false);
@@ -358,7 +389,7 @@ exception when others then raise notice 'OK último admin protegido (%)', sqlerr
 reset role;
 
 -- Endurecimento: visitante sem login só executa as 4 funções públicas
-select count(*) = 5 as anon_fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+select count(*) = 7 as anon_fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute') \gset
 \if :anon_fn \echo OK visitante só executa as funções dos links \else \echo FALHA funções expostas \quit \endif
 select count(*) = 0 as anon_tab from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' \gset

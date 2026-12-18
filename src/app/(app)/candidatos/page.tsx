@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { exigirPapel } from "@/lib/sessao";
 import { Aviso, CabecalhoPagina, Cartao, Etiqueta } from "@/components/ui";
+import { LinkLinkedin } from "@/components/app/LinkedIn";
 import { ORIGEM, STATUS_CANDIDATURA, type StatusCandidatura } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Candidatos" };
@@ -12,7 +13,7 @@ export default async function Candidatos({ searchParams }: PageProps<"/candidato
   const busca = typeof p.q === "string" ? p.q.trim().slice(0, 80).replace(/[%_,()]/g, "") : "";
   let q = s.supabase
     .from("candidatos")
-    .select("id, nome, email, cidade, origem, criado_em, candidaturas(id, status, vagas(titulo))")
+    .select("id, nome, email, cidade, origem, linkedin, criado_em, candidaturas(id, status, vagas(titulo))")
     .eq("empresa_id", s.atual.empresa_id)
     .is("anonimizado_em", null)
     .order("criado_em", { ascending: false })
@@ -45,7 +46,10 @@ export default async function Candidatos({ searchParams }: PageProps<"/candidato
               return (
                 <li key={c.id} className="relative flex flex-wrap items-center gap-3 px-6 py-3.5 hover:bg-claro/60">
                   <div className="min-w-0 flex-1">
-                    <Link href={`/candidatos/${c.id}`} className="font-semibold after:absolute after:inset-0 hover:text-pri">{c.nome}</Link>
+                    <span className="flex items-center gap-1.5">
+                      <Link href={`/candidatos/${c.id}`} className="font-semibold after:absolute after:inset-0 hover:text-pri">{c.nome}</Link>
+                      <LinkLinkedin url={c.linkedin} nome={c.nome} />
+                    </span>
                     <div className="truncate text-[12.5px] text-suave">{[c.email, c.cidade, ORIGEM[c.origem]].filter(Boolean).join(" · ")}</div>
                   </div>
                   <div className="flex flex-wrap gap-1">

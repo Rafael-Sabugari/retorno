@@ -5,6 +5,7 @@ import { exigirPapel } from "@/lib/sessao";
 import { Cartao, Etiqueta } from "@/components/ui";
 import { BASE_LEGAL, dataCurta, ORIGEM, STATUS_CANDIDATURA, type StatusCandidatura } from "@/lib/formato";
 import { FormDados } from "./FormDados";
+import { LinkLinkedin } from "@/components/app/LinkedIn";
 import { Anonimizar } from "./Anonimizar";
 
 export const metadata: Metadata = { title: "Candidato" };
@@ -24,7 +25,7 @@ export default async function Candidato({ params }: PageProps<"/candidatos/[id]"
     <>
       <nav aria-label="Trilha" className="mb-3 text-[13px] text-suave"><Link href="/candidatos" className="hover:text-tinta">Candidatos</Link></nav>
       <div className="mb-6">
-        <h1 className="text-[26px] font-bold tracking-[-0.02em]">{c.nome}</h1>
+        <h1 className="flex items-center gap-2 text-[26px] font-bold tracking-[-0.02em]">{c.nome} <LinkLinkedin url={c.linkedin} nome={c.nome} /></h1>
         <p className="mt-1 text-[14px] text-suave">{ORIGEM[c.origem] ?? c.origem} · no banco desde {dataCurta(c.criado_em)}</p>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">

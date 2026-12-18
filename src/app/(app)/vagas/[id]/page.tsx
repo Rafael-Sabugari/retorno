@@ -14,6 +14,9 @@ import { empresaAtual } from "@/lib/dados";
 import { CartaoLink } from "@/components/app/CartaoLink";
 import { criarLinkCliente } from "@/actions/links";
 import { AcoesStatus } from "./AcoesStatus";
+import { Divulgacao } from "./Divulgacao";
+import { env } from "@/lib/env";
+import { LinkLinkedin } from "@/components/app/LinkedIn";
 
 export async function generateMetadata({ params }: PageProps<"/vagas/[id]">): Promise<Metadata> {
   const s = await sessao();
@@ -41,7 +44,7 @@ export default async function Vaga({ params, searchParams }: PageProps<"/vagas/[
 
   const [{ data: etapas }, { data: cands }, { data: eventos }, pessoas] = await Promise.all([
     s.supabase.from("etapas_vaga").select("id, nome, tipo, prazo_retorno_dias").eq("vaga_id", id).order("ordem"),
-    s.supabase.from("candidaturas").select("id, etapa_id, etapa_desde, status, candidatos(nome)").eq("vaga_id", id).order("etapa_desde"),
+    s.supabase.from("candidaturas").select("id, etapa_id, etapa_desde, status, candidatos(nome, linkedin, origem)").eq("vaga_id", id).order("etapa_desde"),
     s.supabase.from("eventos").select("id, acao, dados, ator_id, criado_em").eq("vaga_id", id).eq("entidade", "vaga").order("criado_em", { ascending: false }).limit(20),
     pessoasDaEmpresa(),
   ]);
@@ -129,12 +132,15 @@ export default async function Vaga({ params, searchParams }: PageProps<"/vagas/[
                         <ul className="grid gap-2">
                           {lista.length === 0 && <li className="rounded-md border border-dashed border-linha px-3 py-4 text-center text-[12px] text-suave">Vazio</li>}
                           {lista.map((c) => {
-                            const cand = c.candidatos as unknown as { nome: string } | null;
+                            const cand = c.candidatos as unknown as { nome: string; linkedin: string | null; origem: string } | null;
                             const sit = situacaoEtapa(c.etapa_desde, e.prazo_retorno_dias);
                             const alerta = e.tipo === "ativo" && sit.atrasado;
                             return (
                               <li key={c.id} className={`rounded-md border bg-cartao p-2.5 shadow-[0_1px_2px_rgba(16,24,40,.05)] ${alerta ? "border-atraso/40" : "border-linha"}`}>
-                                <Link href={`/candidaturas/${c.id}`} className="block truncate text-[13.5px] font-semibold hover:text-pri">{cand?.nome ?? "Candidato"}</Link>
+                                <div className="flex items-center gap-1.5">
+                                  <Link href={`/candidaturas/${c.id}`} className="min-w-0 flex-1 truncate text-[13.5px] font-semibold hover:text-pri">{cand?.nome ?? "Candidato"}</Link>
+                                  <LinkLinkedin url={cand?.linkedin} nome={cand?.nome ?? "candidato"} />
+                                </div>
                                 <div className={`mb-1.5 text-[11.5px] ${alerta ? "font-semibold text-atraso" : "text-suave"}`}>
                                   {e.tipo !== "ativo" ? STATUS_CANDIDATURA[c.status as StatusCandidatura]?.nome : sit.dias === 0 ? "Entrou hoje" : `${sit.dias} dia${sit.dias === 1 ? "" : "s"} nesta etapa${alerta ? " · prazo vencido" : ""}`}
                                 </div>
@@ -197,6 +203,14 @@ export default async function Vaga({ params, searchParams }: PageProps<"/vagas/[
                   </ul>
                 )}
                 {equipe && <div className="p-5"><NovaPendencia vagaId={id} pessoas={pessoas} consultoria={empresa.modo_consultoria || Boolean(cliente)} /></div>}
+              </Cartao>
+            )}
+            {equipe && (
+              <Cartao className="p-5">
+                <h2 className="mb-3 text-[15px] font-bold">Divulgação</h2>
+                <Divulgacao vagaId={id} slug={v.slug} aberta={v.status === "aberta"} base={env.siteUrl()}
+                  inicial={{ publica: v.publica, mostrar_salario: v.mostrar_salario, mostrar_cliente: v.mostrar_cliente }}
+                  temCliente={Boolean(cliente)} temSalario={Boolean(salario)} />
               </Cartao>
             )}
             {equipe && (empresa.modo_consultoria || cliente) && (

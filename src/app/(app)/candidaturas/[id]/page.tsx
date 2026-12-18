@@ -15,6 +15,7 @@ import { empresaAtual } from "@/lib/dados";
 import { carregarPendencias } from "@/lib/pendencias";
 import { ItemPendencia, NovaPendencia } from "@/components/app/Pendencias";
 import { CartaoLink } from "@/components/app/CartaoLink";
+import { LinkLinkedin, urlLinkedin } from "@/components/app/LinkedIn";
 import { criarLinkCandidato } from "@/actions/links";
 
 export const metadata: Metadata = { title: "Candidato na vaga" };
@@ -99,7 +100,6 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
     autor: m.confirmada_por ? (nome.get(m.confirmada_por) ?? "").split(" ")[0] || null : null,
   }));
   const naoLidas = conversa.filter((m) => m.entrada && !m.lida).length;
-  const linkedin = cand.linkedin ? (cand.linkedin.startsWith("http") ? cand.linkedin : `https://${cand.linkedin}`) : null;
 
   return (
     <>
@@ -110,7 +110,7 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
         <div className="flex min-w-0 items-center gap-4">
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-pri-claro text-[18px] font-bold text-pri">{cand.nome.split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase()}</span>
           <div className="min-w-0">
-            <h1 className="text-[24px] font-bold tracking-[-0.02em]">{cand.nome}</h1>
+            <h1 className="flex items-center gap-2 text-[24px] font-bold tracking-[-0.02em]">{cand.nome} <LinkLinkedin url={cand.linkedin} nome={cand.nome} /></h1>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[13.5px] text-suave">
               <Etiqueta tom={st.tom}>{st.nome}</Etiqueta>
               {etapa && <span>Etapa: <strong className="text-tinta">{etapa.nome}</strong></span>}
@@ -246,7 +246,7 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
               <dl className="grid gap-2.5 text-[14px]">
                 {cand.email && <div><dt className="sr-only">E-mail</dt><dd><a className="text-pri underline-offset-4 hover:underline" href={`mailto:${cand.email}`}>{cand.email}</a></dd></div>}
                 {cand.telefone && <div><dt className="sr-only">Telefone</dt><dd>{cand.telefone}</dd></div>}
-                {linkedin && <div><dt className="sr-only">LinkedIn</dt><dd><a className="text-pri underline-offset-4 hover:underline" href={linkedin} target="_blank" rel="noopener noreferrer">Perfil no LinkedIn</a></dd></div>}
+                {cand.linkedin && <div><dt className="sr-only">LinkedIn</dt><dd>{urlLinkedin(cand.linkedin) ? <LinkLinkedin url={cand.linkedin} nome={cand.nome} comTexto /> : <span className="text-suave">{cand.linkedin}</span>}</dd></div>}
                 {cand.cidade && <div><dt className="sr-only">Cidade</dt><dd>{cand.cidade}</dd></div>}
                 <div className="text-[12.5px] text-suave">{ORIGEM[cand.origem] ?? cand.origem} · na vaga {haQuantoTempo(c.criado_em)}</div>
               </dl>

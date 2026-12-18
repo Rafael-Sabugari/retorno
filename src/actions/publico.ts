@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { rpcPorToken } from "@/lib/publico-server";
 import type { Estado } from "./auth";
-import { supabaseAdmin } from "@/lib/supabase/server";
+import { supabaseAdmin, supabasePublico } from "@/lib/supabase/server";
 import { hashToken } from "@/lib/token";
 import { enviarEmail } from "@/lib/email";
 import { env } from "@/lib/env";
@@ -79,4 +79,32 @@ export async function responderCandidato(_: Estado, form: FormData): Promise<Est
   revalidatePath(`/acompanhar/${d.data.token}`);
   try { await avisarEquipe(d.data.token, d.data.texto); } catch (e) { console.error("Aviso de resposta falhou", e); }
   return { ok: "Mensagem enviada. A equipe vai ver por aqui." };
+}
+
+/** Candidatura pelo formulário público da vaga. */
+export async function candidatarPublico(_: Estado, form: FormData): Promise<Estado> {
+  // Campo escondido: robôs preenchem, pessoas não.
+  if (String(form.get("site") ?? "") !== "") return { ok: "Candidatura recebida." };
+  const d = z.object({
+    slug: z.string().regex(/^[a-z0-9-]{6,80}$/),
+    nome: z.string().trim().min(2, "Informe seu nome completo.").max(160),
+    email: z.string().trim().toLowerCase().email("Informe um e-mail válido."),
+    telefone: z.string().trim().max(40).default(""),
+    linkedin: z.string().trim().max(300).default(""),
+    cidade: z.string().trim().max(120).default(""),
+    mensagem: z.string().trim().max(2000, "Mensagem muito longa.").default(""),
+    origem: z.string().default("site"),
+    consentimento: z.literal("on", { message: "Para se candidatar, é preciso concordar com o uso dos seus dados neste processo." }),
+  }).safeParse(Object.fromEntries(form));
+  if (!d.success) return { erro: d.error.issues[0].message };
+  const { data, error } = await supabasePublico().rpc("candidatar_vaga_publica", {
+    p_slug: d.data.slug, p_nome: d.data.nome, p_email: d.data.email, p_telefone: d.data.telefone, p_linkedin: d.data.linkedin,
+    p_cidade: d.data.cidade, p_mensagem: d.data.mensagem, p_origem: d.data.origem, p_consentimento: true,
+  });
+  if (error) {
+    return { erro: /indisponivel/.test(error.message) ? "Esta vaga não está mais recebendo candidaturas."
+      : /muitas/.test(error.message) ? "Muitas candidaturas agora. Tente de novo em alguns minutos."
+      : "Não foi possível enviar sua candidatura. Confira os dados e tente de novo." };
+  }
+  return { ok: data === "ja_inscrito" ? "Você já está participando deste processo. A equipe vai entrar em contato." : "Candidatura enviada! A equipe vai entrar em contato pelo e-mail ou telefone informado." };
 }
