@@ -43,7 +43,7 @@ export const Selecao = ({ className, ...p }: ComponentProps<"select">) => <selec
 export const Texto = ({ className, ...p }: ComponentProps<"textarea">) => <textarea {...p} className={cx(base, "min-h-24 py-2.5", className)} />;
 
 export function Cartao({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("rounded-cartao border border-linha bg-cartao shadow-[0_1px_3px_rgba(16,24,40,.04)]", className)}>{children}</section>;
+  return <section className={cx("min-w-0 rounded-cartao border border-linha bg-cartao shadow-[0_1px_3px_rgba(16,24,40,.04)]", className)}>{children}</section>;
 }
 
 type Tom = "neutro" | "pri" | "ok" | "atencao" | "atraso";
