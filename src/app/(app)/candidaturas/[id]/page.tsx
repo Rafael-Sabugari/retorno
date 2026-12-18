@@ -13,6 +13,8 @@ import { ListaMensagens, NovaMensagem } from "./Mensagens";
 import { empresaAtual } from "@/lib/dados";
 import { carregarPendencias } from "@/lib/pendencias";
 import { ItemPendencia, NovaPendencia } from "@/components/app/Pendencias";
+import { CartaoLink } from "@/components/app/CartaoLink";
+import { criarLinkCandidato } from "@/actions/links";
 
 export const metadata: Metadata = { title: "Candidato na vaga" };
 
@@ -61,7 +63,7 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
 
   const [{ data: etapas }, { data: feedbacks }, { data: notas }, { data: eventos }, { data: outras }, pessoas, { data: comps }] = await Promise.all([
     s.supabase.from("etapas_vaga").select("id, nome, tipo, prazo_retorno_dias").eq("vaga_id", c.vaga_id).order("ordem"),
-    s.supabase.from("feedbacks").select("id, autor_id, recomendacao, texto, visibilidade, criado_em").eq("candidatura_id", id).order("criado_em", { ascending: false }),
+    s.supabase.from("feedbacks").select("id, autor_id, autor_externo, recomendacao, texto, visibilidade, criado_em").eq("candidatura_id", id).order("criado_em", { ascending: false }),
     equipe ? s.supabase.from("notas").select("id, autor_id, texto, criado_em").eq("candidatura_id", id).order("criado_em", { ascending: false }) : Promise.resolve({ data: [] as { id: string; autor_id: string | null; texto: string; criado_em: string }[] }),
     s.supabase.from("eventos").select("id, acao, entidade, dados, ator_id, criado_em").eq("candidatura_id", id).order("criado_em", { ascending: false }).limit(50),
     equipe ? s.supabase.from("candidaturas").select("id, status, vagas(titulo)").eq("candidato_id", cand.id).neq("id", id) : Promise.resolve({ data: [] }),
@@ -76,6 +78,9 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
       ])
     : [{ data: [] }, { data: [] }, null];
   const pendencias = await carregarPendencias({ candidatura_id: id });
+  const { data: linkAtivo } = equipe
+    ? await s.supabase.from("acessos_externos").select("id, criado_em, ultimo_acesso_em, expira_em, rotulo").eq("candidatura_id", id).eq("tipo", "candidato").is("revogado_em", null).gt("expira_em", new Date().toISOString()).order("criado_em", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
   const aberto = (comps ?? []).find((x) => x.status === "aberto") ?? null;
   const ultimoCumprido = (comps ?? []).find((x) => x.status === "cumprido") ?? null;
   const nome = new Map(pessoas.map((x) => [x.id, x.nome]));
@@ -172,7 +177,7 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
                     <article key={f.id} className="rounded-lg border border-linha p-3.5">
                       <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-suave">
                         <Etiqueta tom={r.tom}>{r.nome}</Etiqueta>
-                        <span>{f.autor_id ? nome.get(f.autor_id) ?? "—" : "—"} · {dataHora(f.criado_em)}</span>
+                        <span>{f.autor_externo ?? (f.autor_id ? nome.get(f.autor_id) ?? "—" : "—")} · {dataHora(f.criado_em)}</span>
                         {f.visibilidade === "interna" && <Etiqueta>Só equipe</Etiqueta>}
                       </div>
                       {f.texto && <p className="mt-2 whitespace-pre-line text-[14px]">{f.texto}</p>}
@@ -210,6 +215,13 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
               <h2 className="mb-3 text-[15px] font-bold">Próximo retorno ao candidato</h2>
               <CartaoRetorno candidaturaId={c.id} compromisso={aberto} ultimoCumprido={ultimoCumprido} prazoPadrao={etapa?.prazo_retorno_dias ?? 3} nome={cand.nome} podeEditar={equipe} />
             </Cartao>
+            {equipe && (
+              <Cartao className="p-5">
+                <h2 className="mb-2 text-[15px] font-bold">Link de acompanhamento</h2>
+                <CartaoLink ativo={linkAtivo} gerar={criarLinkCandidato.bind(null, c.id)}
+                  explicacao={`Uma página sem login onde ${cand.nome.split(" ")[0]} vê a etapa, a data do próximo retorno e as mensagens já enviadas. Nada interno aparece.`} />
+              </Cartao>
+            )}
             <Cartao className="p-5">
               <h2 className="mb-3 text-[15px] font-bold">Contato</h2>
               <dl className="grid gap-2.5 text-[14px]">

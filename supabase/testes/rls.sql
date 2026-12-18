@@ -258,6 +258,47 @@ select count(*) = 0 as bp from pendencias \gset
 \if :bp \echo OK pendências isoladas por empresa \else \echo FALHA isolamento pendências \quit \endif
 reset role;
 
+-- Entregas 8 e 9: links externos
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into acessos_externos (empresa_id, tipo, candidatura_id, token_hash, expira_em) values (:'empresa_a', 'candidato', :'ctura', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', now() + interval '30 days');
+insert into acessos_externos (empresa_id, tipo, vaga_id, token_hash, expira_em, rotulo) values (:'empresa_a', 'cliente', :'vaga_a', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', now() + interval '30 days', 'Cliente X');
+update candidaturas set etapa_id = (select id from etapas_vaga where vaga_id = :'vaga_a' order by ordem offset 1 limit 1) where id = :'ctura';
+insert into pendencias (empresa_id, vaga_id, aguardando, motivo) values (:'empresa_a', :'vaga_a', 'cliente', 'Aprovar salário') returning id as pcli \gset
+reset role;
+set role anon;
+select public.acompanhamento_candidato('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa') as acomp \gset
+select (:'acomp'::jsonb->>'primeiro_nome') = 'Marina' and jsonb_array_length(:'acomp'::jsonb->'etapas') >= 4
+  and not (:'acomp'::jsonb ? 'notas') and position('Nota' in :'acomp') = 0 as ac_ok \gset
+\if :ac_ok \echo OK candidato vê etapa e mensagens, sem notas internas \else \echo FALHA acompanhamento :acomp \quit \endif
+select public.acompanhamento_candidato('cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc') is null as ac_inv \gset
+\if :ac_inv \echo OK link errado não mostra nada \else \echo FALHA link inválido \quit \endif
+select public.acompanhamento_candidato('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb') is null as ac_tipo \gset
+\if :ac_tipo \echo OK link de cliente não abre página de candidato \else \echo FALHA tipo de link \quit \endif
+select public.portal_vaga('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb') as portal \gset
+select jsonb_array_length(:'portal'::jsonb->'candidatos') = 1 and jsonb_array_length(:'portal'::jsonb->'pendencias') = 1 as po_ok \gset
+\if :po_ok \echo OK cliente vê candidatos em processo e pendências dele \else \echo FALHA portal :portal \quit \endif
+select public.portal_registrar_parecer('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', :'ctura', 'avancar', 'Gostei', 'Carla');
+select public.portal_resolver_pendencia('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', :'pcli') as resolveu \gset
+\if :resolveu \echo OK cliente registra parecer e resolve pendência \else \echo FALHA ações do cliente \quit \endif
+do $$ begin
+  perform public.portal_registrar_parecer('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', gen_random_uuid(), 'avancar', 'x', 'Carla');
+  raise exception 'FALHA parecer fora da vaga';
+exception when insufficient_privilege then raise notice 'OK cliente só opina nos candidatos da vaga dele'; end $$;
+do $$ begin
+  perform 1 from candidaturas;
+  raise exception 'FALHA anon leu tabela';
+exception when insufficient_privilege then raise notice 'OK visitante sem login não lê tabelas'; end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update acessos_externos set revogado_em = now() where tipo = 'candidato';
+reset role;
+set role anon;
+select public.acompanhamento_candidato('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa') is null as revog \gset
+\if :revog \echo OK link revogado para de funcionar \else \echo FALHA revogar \quit \endif
+reset role;
+select (select autor_externo from feedbacks where autor_externo is not null limit 1) = 'Cliente — Carla' as fb_cli \gset
+\if :fb_cli \echo OK parecer do cliente identificado \else \echo FALHA autor externo \quit \endif
+
 -- Entrega 7: LGPD
 select pg_temp.como('00000000-0000-0000-0000-00000000000d');
 select set_config('t.cand', :'cand', false);

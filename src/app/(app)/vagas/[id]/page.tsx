@@ -11,6 +11,8 @@ import { MoverEtapa } from "@/components/app/MoverEtapa";
 import { ItemPendencia, NovaPendencia } from "@/components/app/Pendencias";
 import { carregarPendencias } from "@/lib/pendencias";
 import { empresaAtual } from "@/lib/dados";
+import { CartaoLink } from "@/components/app/CartaoLink";
+import { criarLinkCliente } from "@/actions/links";
 import { AcoesStatus } from "./AcoesStatus";
 
 export async function generateMetadata({ params }: PageProps<"/vagas/[id]">): Promise<Metadata> {
@@ -45,7 +47,10 @@ export default async function Vaga({ params, searchParams }: PageProps<"/vagas/[
   ]);
   const { data: prom } = await s.supabase.from("retornos").select("candidatura_id, prometido_para, comunicado_em").eq("vaga_id", id).not("prometido_para", "is", null);
   const prometido = new Map((prom ?? []).map((r) => [r.candidatura_id as string, r as { prometido_para: string; comunicado_em: string | null }]));
-  const [pendTodas, empresa] = await Promise.all([carregarPendencias(), empresaAtual()]);
+  const [pendTodas, empresa, { data: linkCliente }] = await Promise.all([
+    carregarPendencias(), empresaAtual(),
+    equipe ? s.supabase.from("acessos_externos").select("id, criado_em, ultimo_acesso_em, expira_em, rotulo").eq("vaga_id", id).eq("tipo", "cliente").is("revogado_em", null).gt("expira_em", new Date().toISOString()).order("criado_em", { ascending: false }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
   const pendencias = pendTodas.filter((x) => x.contexto?.href === `/vagas/${id}` || (x.contexto && (cands ?? []).some((c) => x.contexto!.href === `/candidaturas/${c.id}`)));
   const nome = new Map(pessoas.map((x) => [x.id, x.nome]));
   const contagem: Record<string, number> = {};
@@ -192,6 +197,13 @@ export default async function Vaga({ params, searchParams }: PageProps<"/vagas/[
                   </ul>
                 )}
                 {equipe && <div className="p-5"><NovaPendencia vagaId={id} pessoas={pessoas} consultoria={empresa.modo_consultoria || Boolean(cliente)} /></div>}
+              </Cartao>
+            )}
+            {equipe && (empresa.modo_consultoria || cliente) && (
+              <Cartao className="p-5">
+                <h2 className="mb-2 text-[15px] font-bold">Portal do cliente</h2>
+                <CartaoLink ativo={linkCliente} gerar={criarLinkCliente.bind(null, id)} pedirRotulo="Para quem é o link (opcional)"
+                  explicacao="Link sem login para o cliente acompanhar esta vaga, ver os candidatos depois da triagem, dar parecer e responder pendências que aguardam por ele. Notas internas nunca aparecem." />
               </Cartao>
             )}
             {equipe && (

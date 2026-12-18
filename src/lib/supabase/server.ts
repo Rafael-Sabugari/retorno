@@ -27,3 +27,10 @@ export function supabaseAdmin() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
+
+/** Cliente anônimo, sem sessão: só chama as funções públicas (links de candidato e cliente). */
+export function supabasePublico() {
+  return createAdminClient(env.supabaseUrl(), env.supabaseKey(), {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
