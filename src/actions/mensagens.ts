@@ -92,3 +92,25 @@ export async function excluirModelo(form: FormData) {
   if (error) throw new Error("Não foi possível excluir o modelo.");
   revalidatePath("/modelos");
 }
+
+/** Mensagem pela conversa do Retorno: aparece na página pessoal do candidato assim que você envia. */
+export async function enviarPeloPortal(_: Estado, form: FormData): Promise<Estado> {
+  const s = await exigirPapel("admin", "recrutador");
+  const d = z.object({ candidatura_id: z.string().uuid(), texto: z.string().trim().min(1, "Escreva a mensagem.").max(5000) }).safeParse(Object.fromEntries(form));
+  if (!d.success) return { erro: d.error.issues[0].message };
+  const { error } = await s.supabase.from("mensagens").insert({
+    empresa_id: s.atual.empresa_id, candidatura_id: d.data.candidatura_id, canal: "portal", texto: d.data.texto, estado: "enviada", direcao: "saida",
+  });
+  if (error) return { erro: "Não foi possível enviar." };
+  revalidar(d.data.candidatura_id);
+  revalidatePath("/mensagens");
+  return { ok: "Mensagem publicada na página do candidato." };
+}
+
+/** Marca como lidas as respostas do candidato nesta candidatura. */
+export async function marcarLidas(candidaturaId: string) {
+  const s = await exigirPapel("admin", "recrutador");
+  const id = z.string().uuid().parse(candidaturaId);
+  await s.supabase.from("mensagens").update({ lida_em: new Date().toISOString() }).eq("candidatura_id", id).eq("empresa_id", s.atual.empresa_id).eq("direcao", "entrada").is("lida_em", null);
+  revalidatePath("/", "layout");
+}

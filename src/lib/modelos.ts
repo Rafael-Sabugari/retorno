@@ -41,6 +41,7 @@ export const CANAIS = {
   linkedin: "LinkedIn",
   pessoalmente: "Pessoalmente",
   outro: "Outro",
+  portal: "Conversa no Retorno",
 } as const;
 export type Canal = keyof typeof CANAIS;
 

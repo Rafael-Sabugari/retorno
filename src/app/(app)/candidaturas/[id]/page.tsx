@@ -10,6 +10,7 @@ import { AcoesCandidatura, FormFeedback, FormNota } from "./Componentes";
 import { CartaoRetorno } from "./CartaoRetorno";
 import { CANAIS, type Canal } from "@/lib/modelos";
 import { ListaMensagens, NovaMensagem } from "./Mensagens";
+import { Conversa } from "./Conversa";
 import { empresaAtual } from "@/lib/dados";
 import { carregarPendencias } from "@/lib/pendencias";
 import { ItemPendencia, NovaPendencia } from "@/components/app/Pendencias";
@@ -34,6 +35,7 @@ function descrever(e: Evento) {
     case "mensagem_aberta": return `Mensagem aberta no ${CANAIS[d.canal as Canal] ?? "app"}`;
     case "mensagem_enviada": return `Mensagem enviada por ${CANAIS[d.canal as Canal] ?? d.canal} (confirmado)`;
     case "mensagem_descartada": return "Mensagem descartada";
+    case "mensagem_recebida": return "Candidato respondeu na conversa";
     case "pendencia_criada": return `Pendência registrada: ${d.motivo}`;
     case "pendencia_resolvida": return `Pendência resolvida: ${d.motivo}`;
     case "pendencia_cancelada": return `Pendência cancelada: ${d.motivo}`;
@@ -73,7 +75,7 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
   const [{ data: modelos }, { data: msgs }, empresa] = equipe
     ? await Promise.all([
         s.supabase.from("modelos_mensagem").select("id, nome, assunto, corpo").eq("empresa_id", s.atual.empresa_id).order("criado_em"),
-        s.supabase.from("mensagens").select("id, canal, assunto, texto, estado, criado_em, confirmada_em, confirmada_por").eq("candidatura_id", id).order("criado_em", { ascending: false }),
+        s.supabase.from("mensagens").select("id, canal, assunto, texto, estado, criado_em, confirmada_em, confirmada_por, direcao, lida_em").eq("candidatura_id", id).order("criado_em", { ascending: false }),
         empresaAtual(),
       ])
     : [{ data: [] }, { data: [] }, null];
@@ -91,7 +93,12 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
     nome: cand.nome.split(" ")[0], nome_completo: cand.nome, vaga: vaga.titulo, etapa: etapa?.nome,
     prazo: aberto ? dataLonga(aberto.prometido_para) : undefined, empresa: vaga.clientes?.nome ?? empresa?.nome, recrutadora: s.nome,
   };
-  const mensagens = (msgs ?? []).map((m) => ({ ...m, confirmada_por_nome: m.confirmada_por ? nome.get(m.confirmada_por) ?? null : null }));
+  const mensagens = (msgs ?? []).filter((m) => m.canal !== "portal").map((m) => ({ ...m, confirmada_por_nome: m.confirmada_por ? nome.get(m.confirmada_por) ?? null : null }));
+  const conversa = (msgs ?? []).filter((m) => m.canal === "portal" && m.estado === "enviada").reverse().map((m) => ({
+    id: m.id, texto: m.texto, em: m.confirmada_em ?? m.criado_em, entrada: m.direcao === "entrada", lida: Boolean(m.lida_em),
+    autor: m.confirmada_por ? (nome.get(m.confirmada_por) ?? "").split(" ")[0] || null : null,
+  }));
+  const naoLidas = conversa.filter((m) => m.entrada && !m.lida).length;
   const linkedin = cand.linkedin ? (cand.linkedin.startsWith("http") ? cand.linkedin : `https://${cand.linkedin}`) : null;
 
   return (
@@ -153,8 +160,20 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
 
             {equipe && (
               <Cartao>
+                <div id="conversa" className="scroll-mt-24 border-b border-linha px-5 py-4">
+                  <h2 className="text-[16px] font-bold">Conversa com {cand.nome.split(" ")[0]} {naoLidas > 0 && <span className="ml-1 rounded-full bg-pri px-2 py-0.5 text-[12px] text-white">{naoLidas} nova{naoLidas === 1 ? "" : "s"}</span>}</h2>
+                  <p className="mt-0.5 text-[12.5px] text-suave">Mensagens privadas entre a equipe e o candidato, pela página pessoal dele.</p>
+                </div>
+                <div className="p-5">
+                  <Conversa candidaturaId={c.id} itens={conversa} nome={cand.nome} temTelefone={Boolean(cand.telefone)} naoLidas={naoLidas} />
+                </div>
+              </Cartao>
+            )}
+
+            {equipe && (
+              <Cartao>
                 <div className="border-b border-linha px-5 py-4">
-                  <h2 className="text-[16px] font-bold">Mensagens ao candidato</h2>
+                  <h2 className="text-[16px] font-bold">Mensagens por WhatsApp e e-mail</h2>
                   <p className="mt-0.5 text-[12.5px] text-suave">Prepare com um modelo, envie pelo seu WhatsApp ou e-mail e confirme aqui. Nada sai sem você.</p>
                 </div>
                 <div className="grid gap-4 p-5">

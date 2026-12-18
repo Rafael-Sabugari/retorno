@@ -52,7 +52,7 @@ export function NovaMensagem({ candidaturaId, modelos, valores, telefone, temPra
         </Campo>
         <Campo rotulo="Canal">
           <Selecao name="canal" value={canal} onChange={(e) => setCanal(e.target.value as Canal)}>
-            {Object.entries(CANAIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(CANAIS).filter(([k]) => k !== "portal").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Selecao>
         </Campo>
       </div>

@@ -299,6 +299,35 @@ reset role;
 select (select autor_externo from feedbacks where autor_externo is not null limit 1) = 'Cliente — Carla' as fb_cli \gset
 \if :fb_cli \echo OK parecer do cliente identificado \else \echo FALHA autor externo \quit \endif
 
+-- Conversa pelo link do candidato
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into acessos_externos (empresa_id, tipo, candidatura_id, token_hash, expira_em) values (:'empresa_a', 'candidato', :'ctura', 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', now() + interval '30 days');
+insert into mensagens (empresa_id, candidatura_id, canal, texto, estado) values (:'empresa_a', :'ctura', 'portal', 'Oi Marina, tudo certo para a proposta?', 'enviada');
+reset role;
+set role anon;
+select public.candidato_responder('dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', 'Tudo certo, obrigada!');
+select jsonb_array_length(public.acompanhamento_candidato('dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd')->'mensagens') >= 2
+  and (public.acompanhamento_candidato('dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd')->'mensagens'->-1->>'minha')::boolean as conv \gset
+\if :conv \echo OK candidato lê e responde a conversa \else \echo FALHA conversa \quit \endif
+do $$ begin
+  perform public.candidato_responder(repeat('d', 64), repeat('x', 2001));
+  raise exception 'FALHA aceitou texto enorme';
+exception when check_violation then raise notice 'OK limite de tamanho da resposta'; end $$;
+do $$ begin
+  perform public.candidato_responder(repeat('e', 64), 'oi');
+  raise exception 'FALHA respondeu com link inválido';
+exception when insufficient_privilege then raise notice 'OK link inválido não responde'; end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select count(*) = 1 as nl from mensagens where direcao = 'entrada' and lida_em is null \gset
+\if :nl \echo OK resposta chega como não lida para a equipe \else \echo FALHA não lidas \quit \endif
+update mensagens set lida_em = now() where direcao = 'entrada';
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select count(*) = 0 as iso_m from mensagens \gset
+\if :iso_m \echo OK conversa isolada por empresa \else \echo FALHA isolamento conversa \quit \endif
+reset role;
+
 -- Entrega 7: LGPD
 select pg_temp.como('00000000-0000-0000-0000-00000000000d');
 select set_config('t.cand', :'cand', false);
@@ -329,7 +358,7 @@ exception when others then raise notice 'OK último admin protegido (%)', sqlerr
 reset role;
 
 -- Endurecimento: visitante sem login só executa as 4 funções públicas
-select count(*) = 4 as anon_fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+select count(*) = 5 as anon_fn from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute') \gset
 \if :anon_fn \echo OK visitante só executa as funções dos links \else \echo FALHA funções expostas \quit \endif
 select count(*) = 0 as anon_tab from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' \gset

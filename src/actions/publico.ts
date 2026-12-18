@@ -30,3 +30,17 @@ export async function resolverPendenciaCliente(form: FormData) {
   if (error) throw new Error("Não foi possível atualizar.");
   revalidatePath(`/cliente/${token}`);
 }
+
+/** Resposta do candidato pela página pessoal dele. */
+export async function responderCandidato(_: Estado, form: FormData): Promise<Estado> {
+  const d = z.object({ token: z.string(), texto: z.string().trim().min(1, "Escreva sua mensagem.").max(2000, "Mensagem muito longa (até 2.000 caracteres).") })
+    .safeParse(Object.fromEntries(form));
+  if (!d.success) return { erro: d.error.issues[0].message };
+  const { error } = await rpcPorToken("candidato_responder", d.data.token, { p_texto: d.data.texto });
+  if (error) {
+    return { erro: /muitas/.test(error.message) ? "Você enviou muitas mensagens em pouco tempo. Tente de novo mais tarde."
+      : /encerrada/.test(error.message) ? "Esta conversa foi encerrada." : "Não foi possível enviar. O link pode ter expirado." };
+  }
+  revalidatePath(`/acompanhar/${d.data.token}`);
+  return { ok: "Mensagem enviada. A equipe vai ver por aqui." };
+}

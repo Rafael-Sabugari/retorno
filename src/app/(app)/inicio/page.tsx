@@ -26,6 +26,10 @@ export default async function Inicio({ searchParams }: PageProps<"/inicio">) {
     s.supabase.from("retornos").select("candidatura_id, vaga_id, vaga_titulo, candidato_nome, etapa_nome, etapa_desde, prazo_retorno_dias, responsavel_id, prometido_para, comunicado_em, status").eq("empresa_id", eid).limit(1000),
     carregarPendencias(),
   ]);
+  const { data: novas } = equipe
+    ? await s.supabase.from("mensagens").select("candidatura_id, criado_em, candidaturas(candidatos(nome), vagas(titulo))").eq("empresa_id", eid).eq("direcao", "entrada").is("lida_em", null).order("criado_em", { ascending: false }).limit(50)
+    : { data: [] };
+  const conversasNovas = [...new Map((novas ?? []).map((m) => [m.candidatura_id, m])).values()];
   const retornos = (ret ?? []) as Retorno[];
 
   const vencidos = retornos.filter((r) => r.prometido_para && prazoRelativo(r.prometido_para).dias < 0);
@@ -62,6 +66,10 @@ export default async function Inicio({ searchParams }: PageProps<"/inicio">) {
   const data = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
 
   const agora = [
+    ...conversasNovas.map((m) => {
+      const ct = m.candidaturas as unknown as { candidatos: { nome: string } | null; vagas: { titulo: string } | null } | null;
+      return { chave: `m${m.candidatura_id}`, href: `/candidaturas/${m.candidatura_id}#conversa`, titulo: `${ct?.candidatos?.nome ?? "Candidato"} respondeu`, sub: ct?.vagas?.titulo ?? "", tom: "pri" as const, rotulo: "mensagem nova" };
+    }),
     ...vencidos.map((r) => ({ chave: `r${r.candidatura_id}`, href: `/candidaturas/${r.candidatura_id}`, titulo: `Retorno vencido: ${r.candidato_nome}`, sub: `${r.vaga_titulo} · prometido para ${dataExtenso(r.prometido_para!)}`, tom: "atraso" as const, rotulo: prazoRelativo(r.prometido_para!).texto })),
     ...minhasPend.filter((x) => x.prazo && prazoRelativo(x.prazo).dias <= 1).map((x) => ({ chave: `p${x.id}`, href: x.contexto?.href ?? "/pendencias", titulo: x.motivo, sub: x.contexto?.rotulo ?? "", tom: "atencao" as const, rotulo: `prazo ${prazoRelativo(x.prazo!).texto}` })),
     ...proximos.map((r) => ({ chave: `h${r.candidatura_id}`, href: `/candidaturas/${r.candidatura_id}`, titulo: `Retorno para ${r.candidato_nome}`, sub: r.vaga_titulo, tom: "atencao" as const, rotulo: prazoRelativo(r.prometido_para!).texto })),
@@ -94,7 +102,7 @@ export default async function Inicio({ searchParams }: PageProps<"/inicio">) {
           <Cartao>
             <div className="border-b border-linha px-5 py-4">
               <h2 className="text-[16px] font-bold">Precisa de atenção agora</h2>
-              <p className="text-[12.5px] text-suave">Retornos prometidos que venceram ou vencem logo, e pendências suas com prazo curto.</p>
+              <p className="text-[12.5px] text-suave">Respostas de candidatos, retornos prometidos que venceram ou vencem logo, e pendências suas com prazo curto.</p>
             </div>
             {agora.length === 0 ? (
               <p className="px-5 py-6 text-[13.5px] text-suave">{retornos.length ? "Tudo em dia. Nenhum retorno vencendo agora." : "Quando houver candidatos com prazo combinado, o que estiver vencendo aparece aqui."}</p>

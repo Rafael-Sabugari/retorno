@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { rpcPorToken } from "@/lib/publico-server";
 import { dataHora, dataLonga } from "@/lib/formato";
+import { Responder } from "./Responder";
 
 export const metadata: Metadata = { title: "Acompanhe seu processo", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 type Dados = {
   primeiro_nome: string; vaga: string; empresa: string; cliente: string | null; status: "ativa" | "contratada" | "reprovada" | "desistiu";
   vaga_encerrada: boolean; etapas: { nome: string; atual: boolean }[]; proximo_retorno: string | null;
-  mensagens: { texto: string; em: string; canal: string }[];
+  pode_responder: boolean;
+  mensagens: { texto: string; em: string; canal: string; minha: boolean; autor: string | null }[];
 };
 
 function Moldura({ children }: { children: React.ReactNode }) {
@@ -75,19 +77,27 @@ export default async function Acompanhar({ params }: PageProps<"/acompanhar/[tok
         )}
       </section>
 
-      {d.mensagens.length > 0 && (
-        <section className="rounded-cartao border border-linha bg-cartao p-6" aria-labelledby="msgs">
-          <h2 id="msgs" className="text-[16px] font-bold">Mensagens que você recebeu</h2>
-          <ol className="mt-3 grid gap-3">
-            {d.mensagens.map((m, i) => (
-              <li key={i} className="rounded-lg bg-claro p-3.5">
-                <div className="text-[12px] text-suave">{m.em ? dataHora(m.em) : ""}</div>
-                <p className="mt-1 whitespace-pre-line text-[14px]">{m.texto}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+      <section className="rounded-cartao border border-linha bg-cartao p-6" aria-labelledby="msgs">
+        <h2 id="msgs" className="text-[16px] font-bold">Conversa com a equipe</h2>
+        <p className="mt-0.5 text-[13px] text-suave">Mensagens privadas entre você e quem conduz o processo.</p>
+        <div role="log" className="mt-4 rounded-lg bg-claro p-3">
+          {d.mensagens.length === 0 ? (
+            <p className="px-2 py-4 text-center text-[13.5px] text-suave">Nenhuma mensagem ainda.</p>
+          ) : (
+            <ol className="grid gap-2.5">
+              {d.mensagens.map((m, i) => (
+                <li key={i} className={`flex ${m.minha ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[14px] ${m.minha ? "rounded-br-sm bg-pri text-white" : "rounded-bl-sm bg-cartao shadow-[0_1px_2px_rgba(16,24,40,.06)]"}`}>
+                    <p className="whitespace-pre-line">{m.texto}</p>
+                    <div className={`mt-1 text-[11.5px] ${m.minha ? "text-white/75" : "text-suave"}`}>{m.minha ? "Você" : m.autor || d.empresa} · {m.em ? dataHora(m.em) : ""}</div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+        {d.pode_responder && <div className="mt-4"><Responder token={token} /></div>}
+      </section>
       <p className="text-center text-[12px] text-suave">Página pessoal e privada. Não compartilhe este link.</p>
     </Moldura>
   );
