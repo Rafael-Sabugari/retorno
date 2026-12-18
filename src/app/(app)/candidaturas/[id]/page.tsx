@@ -5,7 +5,7 @@ import { sessao } from "@/lib/sessao";
 import { pessoasDaEmpresa } from "@/lib/dados";
 import { Aviso, Cartao, Etiqueta } from "@/components/ui";
 import { MoverEtapa } from "@/components/app/MoverEtapa";
-import { dataExtenso, dataHora, haQuantoTempo, ORIGEM, RECOMENDACAO, situacaoEtapa, STATUS_CANDIDATURA, type StatusCandidatura } from "@/lib/formato";
+import { dataExtenso, dataHora, dataLonga, haQuantoTempo, ORIGEM, RECOMENDACAO, situacaoEtapa, STATUS_CANDIDATURA, type StatusCandidatura } from "@/lib/formato";
 import { AcoesCandidatura, FormFeedback, FormNota } from "./Componentes";
 import { CartaoRetorno } from "./CartaoRetorno";
 import { CANAIS, type Canal } from "@/lib/modelos";
@@ -77,7 +77,7 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
   const st = STATUS_CANDIDATURA[c.status as StatusCandidatura];
   const valores = {
     nome: cand.nome.split(" ")[0], nome_completo: cand.nome, vaga: vaga.titulo, etapa: etapa?.nome,
-    prazo: aberto ? dataExtenso(aberto.prometido_para) : undefined, empresa: vaga.clientes?.nome ?? empresa?.nome, recrutadora: s.nome,
+    prazo: aberto ? dataLonga(aberto.prometido_para) : undefined, empresa: vaga.clientes?.nome ?? empresa?.nome, recrutadora: s.nome,
   };
   const mensagens = (msgs ?? []).map((m) => ({ ...m, confirmada_por_nome: m.confirmada_por ? nome.get(m.confirmada_por) ?? null : null }));
   const linkedin = cand.linkedin ? (cand.linkedin.startsWith("http") ? cand.linkedin : `https://${cand.linkedin}`) : null;

@@ -120,5 +120,11 @@ export function prazoRelativo(iso: string): { texto: string; tom: "atraso" | "at
 }
 
 export function dataExtenso(iso: string) {
-  return new Date(iso).toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short", timeZone: FUSO }).replace(/\./g, "");
+  const t = new Date(iso).toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short", timeZone: FUSO }).replace(/\./g, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** Para textos ao candidato: "quarta-feira, 23 de dezembro". */
+export function dataLonga(iso: string) {
+  return new Date(iso).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: FUSO });
 }

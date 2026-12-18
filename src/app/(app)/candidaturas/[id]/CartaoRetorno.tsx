@@ -73,7 +73,7 @@ export function CartaoRetorno({ candidaturaId, compromisso, prazoPadrao, nome, p
       <div>
         <div className="text-[12px] font-semibold uppercase tracking-wide text-suave">Notícias até</div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[20px] font-bold capitalize">{dataExtenso(compromisso.prometido_para)}</span>
+          <span className="text-[20px] font-bold">{dataExtenso(compromisso.prometido_para)}</span>
           <Etiqueta tom={rel.tom}>{rel.texto}</Etiqueta>
         </div>
         <div className="mt-1 text-[12.5px]">

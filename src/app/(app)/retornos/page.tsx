@@ -81,7 +81,7 @@ export default async function Retornos({ searchParams }: PageProps<"/retornos">)
                       </div>
                       {rel && l.prometido_para ? (
                         <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                          <span className="capitalize">{dataExtenso(l.prometido_para)}</span>
+                          <span>{dataExtenso(l.prometido_para)}</span>
                           <Etiqueta tom={rel.tom}>{rel.texto}</Etiqueta>
                           {!l.comunicado_em && <Etiqueta tom="atencao">não avisado</Etiqueta>}
                         </div>
