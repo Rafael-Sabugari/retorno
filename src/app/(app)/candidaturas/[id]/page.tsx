@@ -109,14 +109,14 @@ export default async function Candidatura({ params, searchParams }: PageProps<"/
         {equipe && <Link href={`/candidatos/${cand.id}`} className="inline-flex min-h-10 items-center rounded-lg border border-linha bg-cartao px-4 text-[13.5px] font-semibold hover:bg-claro">Perfil completo</Link>}
       </div>
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         {p.novo === "1" && <Aviso tom="ok">{cand.nome} foi adicionado(a) à vaga.</Aviso>}
         {p.novo === "existente" && <Aviso tom="pri">Já havia um candidato com esse e-mail no banco de talentos. Reaproveitamos o cadastro e o adicionamos a esta vaga.</Aviso>}
         {etapa?.tipo === "ativo" && sit?.atrasado && (
           <Aviso>{cand.nome.split(" ")[0]} está há {sit.dias} dias em {etapa.nome}, acima do prazo de retorno de {etapa.prazo_retorno_dias} dias. Dê um retorno ou mova de etapa.</Aviso>
         )}
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_330px]">
           <div className="grid min-w-0 content-start gap-4">
             {equipe && (
               <Cartao className="grid gap-4 p-5 sm:grid-cols-2">

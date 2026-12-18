@@ -90,12 +90,12 @@ export default async function Vaga({ params, searchParams }: PageProps<"/vagas/[
         )}
       </div>
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         {p.criada === "aberta" && <Aviso tom="ok">Vaga criada e aberta. O próximo passo é adicionar candidatos.</Aviso>}
         {p.criada === "rascunho" && <Aviso tom="pri">Rascunho salvo. Abra a vaga quando ela estiver pronta para receber candidatos.</Aviso>}
         {p.salva && <Aviso tom="ok">Alterações salvas.</Aviso>}
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="grid min-w-0 content-start gap-4">
             <Cartao>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-linha px-6 py-4">

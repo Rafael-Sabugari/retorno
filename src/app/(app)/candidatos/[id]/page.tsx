@@ -26,7 +26,7 @@ export default async function Candidato({ params }: PageProps<"/candidatos/[id]"
         <h1 className="text-[26px] font-bold tracking-[-0.02em]">{c.nome}</h1>
         <p className="mt-1 text-[14px] text-suave">{ORIGEM[c.origem] ?? c.origem} · no banco desde {dataCurta(c.criado_em)}</p>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid content-start gap-4">
           <Cartao>
             <div className="border-b border-linha px-5 py-4"><h2 className="text-[16px] font-bold">Participações em vagas</h2></div>

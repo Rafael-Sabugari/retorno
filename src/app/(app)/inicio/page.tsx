@@ -77,7 +77,7 @@ export default async function Inicio({ searchParams }: PageProps<"/inicio">) {
   return (
     <>
       <CabecalhoPagina titulo={`Olá, ${s.nome.split(" ")[0]}`} descricao={data.charAt(0).toUpperCase() + data.slice(1)} />
-      <div className="grid gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         {p.bem_vindo && <Aviso tom="ok">Workspace criado. Bem-vinda(o) ao Retorno!</Aviso>}
         {p.convite && <Aviso tom="ok">Convite aceito. Você agora faz parte de {s.atual.empresa_nome}.</Aviso>}
         {p.senha && <Aviso tom="ok">Senha alterada com sucesso.</Aviso>}
@@ -90,7 +90,7 @@ export default async function Inicio({ searchParams }: PageProps<"/inicio">) {
           {kpi(minhasPend.length, equipe ? "Pendências com você" : "Pendências aguardando você", "/pendencias", "atencao")}
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
           <Cartao>
             <div className="border-b border-linha px-5 py-4">
               <h2 className="text-[16px] font-bold">Precisa de atenção agora</h2>
